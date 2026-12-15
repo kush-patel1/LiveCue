@@ -5,7 +5,7 @@ const functions = getFunctions();
 interface InviteResult  { success: boolean; inviteLink: string }
 interface AcceptResult  { success: boolean; teamId: string }
 interface RemoveResult  { success: boolean }
-interface ClaimResult   { claimed: boolean; teamId?: string }
+interface ClaimResult   { claimed: boolean; teamId?: string; reason?: string }
 
 export async function inviteTeamMember(email: string): Promise<InviteResult> {
   const fn = httpsCallable<{ email: string }, InviteResult>(functions, "inviteTeamMember");

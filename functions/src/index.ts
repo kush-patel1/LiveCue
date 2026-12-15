@@ -10,6 +10,9 @@ const db = admin.firestore();
 // Branded password-reset email (Option B) — see passwordResetEmail.ts.
 export { sendPasswordResetBranded } from "./passwordResetEmail";
 
+// Server-side backstop for free-plan project and cue caps — see planLimits.ts.
+export { enforceProjectLimit, enforceCueLimit } from "./planLimits";
+
 // ---------------------------------------------------------------------------
 // Stripe client — lazy, reads secret at call time (never baked into bundle).
 // Set secrets with:
@@ -51,9 +54,15 @@ export const applyGrant = functions.https.onCall(async (_, context) => {
   const uid   = context.auth.uid;
   const email = (context.auth.token.email ?? "").toLowerCase();
   if (!email) return { applied: false };
-
   const grantSnap = await db.collection("_grants").doc(email).get();
   if (!grantSnap.exists) return { applied: false };
+
+  // Anyone can sign up with any address, so only an inbox owner who has
+  // clicked the verification link may claim a grant made to that address.
+  // The reason lets the app send that person a verification email.
+  if (context.auth.token.email_verified !== true) {
+    return { applied: false, reason: "email-unverified" };
+  }
 
   const { plan } = grantSnap.data() as { plan: string };
   if (!plan) return { applied: false };
@@ -375,6 +384,17 @@ export const inviteTeamMember = functions.https.onCall(async (data, context) => 
   };
 });
 
+// Invites are addressed to an email, and anyone can sign up with any address,
+// so joining a team requires proof the caller owns that inbox.
+function requireVerifiedEmail(token: { email_verified?: boolean }): void {
+  if (token.email_verified !== true) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Please verify your email address before joining a team."
+    );
+  }
+}
+
 // Shared join logic — adds the authed user to a team by their token email.
 async function joinTeam(teamId: string, uid: string, email: string, displayName: string): Promise<void> {
   const teamRef  = db.collection("teams").doc(teamId);
@@ -428,6 +448,7 @@ export const acceptTeamInvite = functions.https.onCall(async (data, context) => 
   if (!teamId) {
     throw new functions.https.HttpsError("invalid-argument", "teamId is required");
   }
+  requireVerifiedEmail(context.auth.token);
   const email = (context.auth.token.email ?? "").toLowerCase();
   const name  = (context.auth.token.name as string) ?? "";
   await joinTeam(teamId, context.auth.uid, email, name);
@@ -440,9 +461,10 @@ export const claimMyInvite = functions.https.onCall(async (_data, context) => {
   if (!context.auth) return { claimed: false };
   const email = (context.auth.token.email ?? "").toLowerCase();
   if (!email) return { claimed: false };
-
   const snap = await db.collection("teams").where("pendingInvites", "array-contains", email).limit(1).get();
   if (snap.empty) return { claimed: false };
+  // Same rule as acceptTeamInvite: an invite is only claimable from a verified inbox.
+  if (context.auth.token.email_verified !== true) return { claimed: false, reason: "email-unverified" };
 
   const name = (context.auth.token.name as string) ?? "";
   try {

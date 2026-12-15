@@ -4,6 +4,7 @@ import { User } from "../../Interfaces/User/User";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SignUpPageProps } from "./SignUpProps";
 import { auth, db, createUserWithEmailAndPassword, setDoc, doc } from "../../Backend/firebase";
+import { sendEmailVerification } from "firebase/auth";
 import { applyGrantIfExists } from "../../Services/PlanService/grantCheck";
 import { claimMyInvite } from "../../Services/TeamService/teamService";
 import { safeRedirect } from "../../utils/safeRedirect";
@@ -52,6 +53,9 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
         firstName, lastName, email,
         acceptedTermsAt: new Date().toISOString(),
       });
+      // Comp grants and team invites only apply to a verified address, so send
+      // the verification link now; they are claimed on the next sign-in.
+      await sendEmailVerification(credential.user).catch(() => {});
       await applyGrantIfExists(credential.user.uid, email);
       // Auto-join a team if this email was invited
       await claimMyInvite();

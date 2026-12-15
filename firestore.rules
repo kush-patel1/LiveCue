@@ -56,6 +56,18 @@ service cloud.firestore {
     // The only fields a client may write to its own user doc. Everything else
     // (plan, billing, teamId) is admin-SDK-only. Constraining the whole doc to
     // this set also blocks arbitrary/oversized junk from being stored.
+    // A new project/folder may only be filed under a team the caller belongs
+    // to; without this, anyone could push docs into another team's dashboard.
+    function teamIdAllowed(data) {
+      return data.get('teamId', null) == null || isTeamMember(data.teamId);
+    }
+
+    // Ownership and team are fixed after creation: editors can change content
+    // but cannot reassign a project/folder to themselves or another team.
+    function keepsOwnerAndTeam() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'teamId']);
+    }
+
     function isProfileOnly(keys) {
       return keys.hasOnly(['firstName', 'lastName', 'email', 'acceptedTermsAt', 'welcomedAt']);
     }
@@ -80,12 +92,26 @@ service cloud.firestore {
     // form. Never client-readable — the team reads them in the Firebase console.
     // Shape + size limits keep it from being abused as free storage.
     match /contactMessages/{id} {
-      allow create: if request.resource.data.email is string
+      allow create: if request.resource.data.keys().hasOnly([
+            'firstName', 'lastName', 'email', 'eventType', 'subject',
+            'message', 'fromUid', 'createdAt'])
+        && request.resource.data.email is string
         && request.resource.data.email.size() <= 200
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
         && request.resource.data.message.size() <= 5000
-        && request.resource.data.subject.size() <= 200;
+        && request.resource.data.get('subject', '') is string
+        && request.resource.data.get('subject', '').size() <= 200
+        && request.resource.data.get('firstName', '') is string
+        && request.resource.data.get('firstName', '').size() <= 100
+        && request.resource.data.get('lastName', '') is string
+        && request.resource.data.get('lastName', '').size() <= 100
+        && request.resource.data.get('eventType', '') is string
+        && request.resource.data.get('eventType', '').size() <= 100
+        && request.resource.data.get('createdAt', '') is string
+        && request.resource.data.get('createdAt', '').size() <= 40
+        && (request.resource.data.get('fromUid', null) == null
+            || (request.auth != null && request.resource.data.fromUid == request.auth.uid));
       allow read, update, delete: if false;
     }
 
@@ -166,11 +192,16 @@ service cloud.firestore {
     // Folders group projects (e.g. one per client/couple). Owner or team member
     // may read/write; create must be owned by the caller.
     match /folders/{docId} {
-      allow read, update, delete: if request.auth != null
+      allow read, delete: if request.auth != null
         && (resource.data.owner == request.auth.uid
             || (resource.data.teamId != null && isTeamMember(resource.data.teamId)));
+      allow update: if request.auth != null
+        && (resource.data.owner == request.auth.uid
+            || (resource.data.teamId != null && isTeamMember(resource.data.teamId)))
+        && keepsOwnerAndTeam();
       allow create: if request.auth != null
-        && request.resource.data.owner == request.auth.uid;
+        && request.resource.data.owner == request.auth.uid
+        && teamIdAllowed(request.resource.data);
     }
 
     match /projects/{docId} {
@@ -182,11 +213,12 @@ service cloud.firestore {
         && (resource.data.owner == request.auth.uid
             || (resource.data.teamId != null && isTeamMember(resource.data.teamId)));
       allow create: if request.auth != null
-        && request.resource.data.owner == request.auth.uid;
+        && request.resource.data.owner == request.auth.uid
+        && teamIdAllowed(request.resource.data);
       allow delete: if request.auth != null && projectRole(docId) in ['owner', 'editor'];
       // owner/editor edit any field; operator may only send/clear broadcasts.
       allow update: if request.auth != null && (
-        projectRole(docId) in ['owner', 'editor']
+        (projectRole(docId) in ['owner', 'editor'] && keepsOwnerAndTeam())
         || (projectRole(docId) == 'operator'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['broadcastMessage', 'broadcastAt']))
       );
