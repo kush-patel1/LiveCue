@@ -18,7 +18,7 @@ A worker process has failed to exit gracefully and has been force exited. This i
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   11.69 |     13.8 |    5.61 |   10.99 |                                             
+All files                         |   11.66 |    13.78 |     5.6 |   10.96 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -47,7 +47,7 @@ All files                         |   11.69 |     13.8 |    5.61 |   10.99 |
   WelcomeModal.tsx                |       0 |        0 |       0 |       0 | 13-52                                       
  src/Config                       |       0 |        0 |       0 |       0 |                                             
   planLimits.ts                   |       0 |      100 |     100 |       0 | 10                                          
-  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-42                                        
+  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-46                                        
  src/Demo                         |       0 |        0 |       0 |       0 |                                             
   DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-342                                      
   DemoBanner.tsx                  |       0 |        0 |       0 |       0 | 14-28                                       
@@ -96,8 +96,8 @@ All files                         |   11.69 |     13.8 |    5.61 |   10.99 |
   importParsing.ts                |      99 |    95.78 |     100 |     100 | 112,195,208,272,319-325,454-455,568,607-608 
  src/Pages/Home Page              |       0 |        0 |       0 |       0 |                                             
   HomePage.tsx                    |       0 |        0 |       0 |       0 | 30-707                                      
- src/Pages/Landing Page           |       0 |      100 |       0 |       0 |                                             
-  LandingPage.tsx                 |       0 |      100 |       0 |       0 | 8-435                                       
+ src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                                             
+  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 11-450                                      
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                                             
   PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                                       
   TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                                       
@@ -134,5 +134,5 @@ All files                         |   11.69 |     13.8 |    5.61 |   10.99 |
 Test Suites: 1 failed, 1 passed, 2 total
 Tests:       162 passed, 162 total
 Snapshots:   0 total
-Time:        6.764 s
+Time:        5.984 s
 Ran all test suites.
