@@ -9,6 +9,7 @@ import { Project } from "../../Interfaces/Project/Project";
 import { Cue } from "../../Interfaces/Cue/Cue";
 import { CustomField, DEFAULT_FIELDS } from "../../Interfaces/CustomField/CustomField";
 import { db, collection, query, where, onSnapshot, doc, auth } from "../../Backend/firebase";
+import { projectCalendarDate } from "../../utils/projectDate";
 
 interface LiveCueSheetProps {
   projects: Project[];
@@ -93,7 +94,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
       const fromProps = projects.find(p => p.firebaseID === projectId);
       setProject({
         title: data.title,
-        date: data.date?.toDate ? data.date.toDate() : (fromProps?.date ?? new Date()),
+        date: projectCalendarDate(data.date?.toDate ? data.date.toDate() : (fromProps?.date ?? new Date())),
         fields: data.fields?.length ? data.fields : DEFAULT_FIELDS,
       });
       // Broadcast

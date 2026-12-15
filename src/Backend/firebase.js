@@ -1,7 +1,7 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "firebase/auth";
-import { getFirestore, doc, setDoc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc } from "firebase/firestore";
+import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "firebase/auth";
+import { getFirestore, connectFirestoreEmulator, doc, setDoc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc } from "firebase/firestore";
 import { getAnalytics, isSupported as isAnalyticsSupported } from "firebase/analytics";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
@@ -22,6 +22,14 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+// Local testing only: `REACT_APP_USE_EMULATORS=true npm start` points the app at
+// the Firebase Auth + Firestore emulators so flows can be exercised without
+// touching live data. Never set in production builds.
+if (process.env.REACT_APP_USE_EMULATORS === "true") {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
 
 // Google Analytics via Firebase — no extra account needed. Guarded by
 // isSupported() so it no-ops in unsupported environments (e.g. some in-app

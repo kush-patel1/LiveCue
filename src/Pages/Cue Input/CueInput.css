@@ -1073,3 +1073,61 @@
 .imp-field-add-input { width: 260px; }
 .imp-fields-note { margin: 0; font-size: 12px; color: #e2a85c; }
 .imp-fields-actions { display: flex; justify-content: flex-end; }
+
+/* ── Import wizard: hints, auto-filled cells, issue list ───────────────── */
+.imp-hint-chip {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: rgba(255, 246, 238, 0.65);
+  background: rgba(87, 132, 147, 0.18);
+}
+.imp-link-btn {
+  margin-left: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  color: #7fa8b5;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.imp-cell-auto { font-style: italic; color: rgba(255, 246, 238, 0.6); }
+.imp-sheet-select { margin-left: 10px; width: auto; }
+.imp-issue-list {
+  margin: 0 24px 10px;
+  padding: 10px 14px 10px 30px;
+  border-radius: 8px;
+  background: rgba(147, 87, 87, 0.12);
+  color: #e0a0a0;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.ai-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Save error banner ─────────────────────────────────────────────────── */
+.ci-error-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 24px;
+  background: rgba(147, 87, 87, 0.15);
+  border-bottom: 1px solid rgba(200, 112, 112, 0.35);
+  color: #e0a0a0;
+  font-size: 13px;
+}
+.ci-error-banner button {
+  background: none;
+  border: 1px solid rgba(224, 160, 160, 0.5);
+  color: inherit;
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ci-error-banner .ci-error-dismiss { margin-left: auto; border: none; font-size: 16px; padding: 0 4px; }
+.ci-save-offline { color: #d9a53c; background: rgba(240, 193, 78, 0.12); }
+.ci-add-row[aria-disabled="true"] { opacity: 0.6; cursor: progress; }

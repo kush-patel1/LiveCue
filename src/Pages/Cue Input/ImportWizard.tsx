@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconX, IconUpload, IconChevronLeft, IconCheck, IconDownload, IconTrash } from '../../Components/Icons/Icons';
 import * as XLSX from 'xlsx';
 import { CustomField } from '../../Interfaces/CustomField/CustomField';
@@ -16,6 +16,8 @@ import {
 interface ImportWizardProps {
   projectId: string;
   projectDate: Date;
+  /** The show's start time; the first cue starts here when a sheet has no times. */
+  projectStartTime?: Date;
   fields: CustomField[];
   existingCueCount: number;
   onClose: () => void;
@@ -26,15 +28,17 @@ type Stage = 'fields' | 'upload' | 'map' | 'review' | 'importing' | 'done';
 
 // <select> values are strings; encode/decode the MapTarget union.
 function encodeTarget(t: MapTarget): string {
-  if (t === 'skip' || t === 'title' || t === 'startTime' || t === 'endTime') return t;
+  if (typeof t === 'string') return t;
   if ('field' in t) return `field:${t.field}`;
   return 'new';
 }
 
-const UNIQUE_TARGETS = new Set(['title', 'startTime', 'endTime']);
+const UNIQUE_TARGETS = new Set(['title', 'startTime', 'endTime', 'duration']);
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
 
 export function ImportWizard({
-  projectDate,
+  projectStartTime,
   fields,
   existingCueCount,
   onClose,
@@ -50,6 +54,11 @@ export function ImportWizard({
   const [parsedCues, setParsedCues] = useState<ParsedCue[]>([]);
   const [newFields, setNewFields] = useState<CustomField[]>([]); // created in the map step
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Every sheet in an uploaded workbook, so the user can switch if we picked
+  // the wrong one (e.g. a cover/instructions tab first).
+  const [workbookSheets, setWorkbookSheets] = useState<{ name: string; data: SheetData }[]>([]);
+  const [sheetName, setSheetName] = useState('');
+  const [fileName, setFileName] = useState('');
 
   // Step 1 edits this working copy; the project's fields only change when the
   // import is confirmed.
@@ -98,16 +107,22 @@ export function ImportWizard({
     try {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: 'array' });
-      const ws = workbook.Sheets[workbook.SheetNames[0]];
-      // raw:false renders cells as displayed text, so Excel time cells arrive
-      // as "6:30 PM" instead of day-fraction serial numbers.
-      const grid: string[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
-      const data = gridToSheet(grid);
-      if (!data) {
-        setError('Couldn’t find a header row and data in that file.');
+      const sheets = workbook.SheetNames.map((name) => {
+        // raw:false renders cells as displayed text, so Excel time cells arrive
+        // as "6:30 PM" instead of day-fraction serial numbers.
+        const grid: string[][] = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '', blankrows: false });
+        return { name, data: gridToSheet(grid) };
+      }).filter((x): x is { name: string; data: SheetData } => x.data !== null);
+      if (sheets.length === 0) {
+        setError('Couldn’t find a header row and data in that file. Make sure the first rows of the sheet are column names (like Title, Start, End) with cues below.');
         return;
       }
-      startMapping(data);
+      // Prefer the first sheet that has a time column; else the first with data.
+      const pick = sheets.find((x) => autoMapColumns(x.data, workingFields).includes('startTime')) ?? sheets[0];
+      setWorkbookSheets(sheets);
+      setSheetName(pick.name);
+      setFileName(file.name);
+      startMapping(pick.data);
     } catch {
       setError('Couldn’t read that file. Make sure it’s a valid .xlsx, .xls, or .csv.');
     }
@@ -128,7 +143,16 @@ export function ImportWizard({
       setError('Paste at least a header row and one data row.');
       return;
     }
+    setWorkbookSheets([]);
+    setFileName('');
     startMapping(data);
+  };
+
+  const switchSheet = (name: string) => {
+    const found = workbookSheets.find((x) => x.name === name);
+    if (!found) return;
+    setSheetName(name);
+    startMapping(found.data);
   };
 
   const downloadTemplate = () => {
@@ -171,11 +195,15 @@ export function ImportWizard({
   };
 
   const startMapped = targets.some((t) => t === 'startTime');
-  const endMapped = targets.some((t) => t === 'endTime');
+  const endMapped = targets.some((t) => t === 'endTime' || t === 'duration');
+
+  const defaultStart = projectStartTime && !isNaN(new Date(projectStartTime).getTime())
+    ? `${pad2(new Date(projectStartTime).getHours())}:${pad2(new Date(projectStartTime).getMinutes())}`
+    : undefined;
 
   const continueToReview = () => {
     if (!sheet) return;
-    const result = buildCues(sheet, targets, workingFields);
+    const result = buildCues(sheet, targets, workingFields, { defaultStart });
     if (result.cues.length === 0) {
       setError('No data rows found with the current mapping.');
       return;
@@ -192,8 +220,11 @@ export function ImportWizard({
     setParsedCues((prev) => {
       const updated = [...prev];
       const cue = { ...updated[cueIdx] };
-      if (field === 'title' || field === 'startTime' || field === 'endTime') {
-        (cue as any)[field] = value;
+      if (field === 'title') {
+        cue.title = value;
+      } else if (field === 'startTime' || field === 'endTime') {
+        cue[field] = value;
+        cue.inferred = (cue.inferred || []).filter((k) => k !== field);
       } else {
         cue.fieldValues = { ...cue.fieldValues, [field]: value };
       }
@@ -210,7 +241,28 @@ export function ImportWizard({
     setParsedCues((prev) => [...prev, { title: '', startTime: '', endTime: '', fieldValues: {} }]);
   };
 
+  const removeProblemRows = () => {
+    setParsedCues((prev) => prev.filter((c) => cueIssues(c).length === 0));
+  };
+
+  // Work in progress (a mapped sheet or reviewed rows) isn't thrown away by a
+  // stray click outside the dialog or Escape without asking first.
+  const hasWork = stage === 'map' || stage === 'review';
+  const requestClose = () => {
+    if (stage === 'importing') return;
+    if (hasWork && !window.confirm('Discard this import? Nothing has been added to your cue sheet yet.')) return;
+    onClose();
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') requestCloseRef.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const handleConfirmImport = async () => {
+    if (issueCount > 0 || parsedCues.length === 0) return;
     setStage('importing');
     try {
       // Normalize any hand-edited times ("6:40 PM" → "18:40") before writing.
@@ -232,8 +284,8 @@ export function ImportWizard({
   const sampleRows = sheet ? sheet.rows.slice(0, 3) : [];
 
   return (
-    <div className="ai-import-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="ai-import-modal">
+    <div className="ai-import-overlay" onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
+      <div className="ai-import-modal" role="dialog" aria-modal="true" aria-label="Import from spreadsheet">
 
         {/* Header */}
         <div className="ai-import-header">
@@ -251,7 +303,7 @@ export function ImportWizard({
                       : 'Import cues from a spreadsheet'}
             </p>
           </div>
-          <button className="ai-import-close" onClick={onClose} aria-label="Close import"><IconX size={18} /></button>
+          <button className="ai-import-close" onClick={requestClose} aria-label="Close import" disabled={stage === 'importing'}><IconX size={18} /></button>
         </div>
 
         {/* Error */}
@@ -322,6 +374,10 @@ export function ImportWizard({
               onDragLeave={() => setDragOver(false)}
               onDrop={(e) => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]); }}
               onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
+              role="button"
+              tabIndex={0}
+              aria-label="Upload a spreadsheet file"
             >
               <div className="ai-drop-icon"><IconUpload size={40} /></div>
               <p className="inter-semibold" style={{ fontSize: 16, color: '#fff6ee', marginBottom: 6 }}>
@@ -335,7 +391,7 @@ export function ImportWizard({
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 style={{ display: 'none' }}
-                onChange={(e) => handleFile(e.target.files?.[0])}
+                onChange={(e) => { handleFile(e.target.files?.[0]); e.target.value = ''; }}
               />
             </div>
 
@@ -374,12 +430,26 @@ export function ImportWizard({
             <div className="ai-preview-bar">
               <div className="imp-map-status">
                 <span className="inter-medium" style={{ fontSize: 13, color: 'rgba(255,246,238,0.6)' }}>
-                  {sheet.rows.length} row{sheet.rows.length !== 1 ? 's' : ''} found
+                  {sheet.rows.length} row{sheet.rows.length !== 1 ? 's' : ''} found{fileName ? ` in ${fileName}` : ''}
                 </span>
-                {(!startMapped || !endMapped) && (
+                {workbookSheets.length > 1 && (
+                  <select
+                    className="imp-target-select imp-sheet-select"
+                    value={sheetName}
+                    aria-label="Sheet to import"
+                    onChange={(e) => switchSheet(e.target.value)}
+                  >
+                    {workbookSheets.map((x) => <option key={x.name} value={x.name}>Sheet: {x.name}</option>)}
+                  </select>
+                )}
+                {!startMapped && (
                   <span className="imp-warn-chip">
-                    {!startMapped && !endMapped ? 'No start or end time column mapped'
-                      : !startMapped ? 'No start time column mapped' : 'No end time column mapped'}
+                    No start time column — cues will run back to back{defaultStart ? ` from the show start` : ''}
+                  </span>
+                )}
+                {startMapped && !endMapped && (
+                  <span className="imp-hint-chip">
+                    No end time column — each cue will end when the next one starts
                   </span>
                 )}
               </div>
@@ -419,6 +489,7 @@ export function ImportWizard({
                             <option value="title">Title</option>
                             <option value="startTime">Start time</option>
                             <option value="endTime">End time</option>
+                            <option value="duration">Duration (minutes)</option>
                             {workingFields.map((f) => (
                               <option key={f.id} value={`field:${f.id}`}>{f.label}</option>
                             ))}
@@ -452,9 +523,15 @@ export function ImportWizard({
                   {parsedCues.length} cue{parsedCues.length !== 1 ? 's' : ''} ready
                 </span>
                 {issueCount > 0 && (
-                  <span className="imp-warn-chip">
-                    {issueCount} row{issueCount !== 1 ? 's' : ''} need{issueCount === 1 ? 's' : ''} attention
-                  </span>
+                  <>
+                    <span className="imp-warn-chip">
+                      {issueCount} row{issueCount !== 1 ? 's' : ''} need{issueCount === 1 ? 's' : ''} a fix before importing (highlighted in red)
+                    </span>
+                    <button className="imp-link-btn" onClick={removeProblemRows}>Remove {issueCount === 1 ? 'that row' : 'those rows'}</button>
+                  </>
+                )}
+                {parsedCues.some((c) => c.inferred?.length) && (
+                  <span className="imp-hint-chip">Times in italics were filled in automatically</span>
                 )}
                 {newFields.length > 0 && (
                   <span className="ai-new-fields-badge">
@@ -464,11 +541,25 @@ export function ImportWizard({
               </div>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="ai-btn-secondary" onClick={() => setStage('map')}><IconChevronLeft size={14} /> Back to mapping</button>
-                <button className="ai-btn-primary" onClick={handleConfirmImport}>
+                <button
+                  className="ai-btn-primary"
+                  onClick={handleConfirmImport}
+                  disabled={issueCount > 0 || parsedCues.length === 0}
+                  title={issueCount > 0 ? 'Fix or remove the highlighted rows first' : undefined}
+                >
                   Import {parsedCues.length} Cue{parsedCues.length !== 1 ? 's' : ''}
                 </button>
               </div>
             </div>
+
+            {issueCount > 0 && (
+              <ul className="imp-issue-list" aria-label="Rows that need a fix">
+                {rowIssues.map((r, i) => r.length > 0 && (
+                  <li key={i}>Row {i + 1}{parsedCues[i].title ? ` (${parsedCues[i].title})` : ''}: {r.join('; ')}</li>
+                )).filter(Boolean).slice(0, 6)}
+                {issueCount > 6 && <li>…and {issueCount - 6} more</li>}
+              </ul>
+            )}
 
             <div className="ai-preview-table-wrapper">
               <table className="ai-preview-table">
@@ -490,17 +581,19 @@ export function ImportWizard({
                       </td>
                       <td style={{ color: 'rgba(255,246,238,0.35)', fontSize: 12 }}>{existingCueCount + i + 1}</td>
                       <td>
-                        <input className="ai-cell-input" value={cue.title}
+                        <input className="ai-cell-input" value={cue.title} aria-label={`Row ${i + 1} title`} placeholder="Untitled cue"
                           onChange={(e) => handleCellEdit(i, 'title', e.target.value)} />
                       </td>
                       <td>
-                        <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('start')) ? ' imp-cell-bad' : ''}`}
-                          value={cue.startTime} placeholder="HH:MM"
+                        <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('start')) ? ' imp-cell-bad' : ''}${cue.inferred?.includes('startTime') ? ' imp-cell-auto' : ''}`}
+                          value={cue.startTime} placeholder="e.g. 6:30 PM" aria-label={`Row ${i + 1} start time`}
+                          title={cue.inferred?.includes('startTime') ? 'Filled in from the previous cue’s end' : undefined}
                           onChange={(e) => handleCellEdit(i, 'startTime', e.target.value)} />
                       </td>
                       <td>
-                        <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('end')) ? ' imp-cell-bad' : ''}`}
-                          value={cue.endTime} placeholder="HH:MM"
+                        <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('end')) ? ' imp-cell-bad' : ''}${cue.inferred?.includes('endTime') ? ' imp-cell-auto' : ''}`}
+                          value={cue.endTime} placeholder="e.g. 6:45 PM" aria-label={`Row ${i + 1} end time`}
+                          title={cue.inferred?.includes('endTime') ? 'Filled in from the next cue’s start or the duration' : undefined}
                           onChange={(e) => handleCellEdit(i, 'endTime', e.target.value)} />
                       </td>
                       {allFields.map((f) => (
@@ -537,7 +630,7 @@ export function ImportWizard({
           <div className="ai-done-state">
             <div style={{ marginBottom: 12, color: '#4ea88c' }}><IconCheck size={48} /></div>
             <p className="inter-bold" style={{ fontSize: 18, color: '#fff6ee', marginBottom: 8 }}>
-              {parsedCues.length} cues imported!
+              {parsedCues.length} cue{parsedCues.length !== 1 ? 's' : ''} imported!
             </p>
             {addedFields.length + newFields.length > 0 && (
               <p className="inter-regular" style={{ fontSize: 13, color: 'rgba(255,246,238,0.5)', marginBottom: 8 }}>
