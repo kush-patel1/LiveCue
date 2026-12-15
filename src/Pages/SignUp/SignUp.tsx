@@ -88,7 +88,11 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
       <div className="auth-card">
         <div className="auth-logo"><span className="auth-logo-live">LIVE</span><span className="auth-logo-cue">CUE</span></div>
         <h1 className="auth-heading">Create account</h1>
-        <p className="auth-sub">Get started for free</p>
+        <p className="auth-sub">
+          {isPlanPriceKey(searchParams.get("plan"))
+            ? "Create your account, then you'll go straight to secure checkout"
+            : "Get started for free"}
+        </p>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <div className="auth-field-row">

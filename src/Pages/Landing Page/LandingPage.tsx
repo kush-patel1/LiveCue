@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import "./LandingPage.css";
 import logo from "../../Assets/Logo/LIVECUE-Logo.png";
@@ -148,6 +150,16 @@ function LandingPage() {
   usePageTitle("Live Event Cue Management");
   const navigate = useNavigate();
 
+  // Firebase keeps people signed in across visits, so show it: otherwise a
+  // returning user looks signed out here and "Start Pro" (which goes straight
+  // to checkout for a signed-in user) seems to skip account creation.
+  const [signedIn, setSignedIn] = useState<FirebaseUser | null>(auth.currentUser);
+  useEffect(() => onAuthStateChanged(auth, setSignedIn), []);
+  const switchAccount = async () => {
+    await signOut(auth);
+    sessionStorage.clear();
+  };
+
   // Buy Pro: signed out → create an account, then straight on to Stripe
   // checkout (SignUp reads ?plan). Signed in → straight to checkout.
   const buyPro = async (key: PlanPriceKey) => {
@@ -184,8 +196,14 @@ function LandingPage() {
           <li><span {...clickable(() => navigate("/contact"))}>Contact</span></li>
         </ul>
         <div className="lp-nav-cta">
-          <button className="btn-nav-login" onClick={() => navigate("/login")}>Log in</button>
-          <button className="btn-nav-signup" onClick={() => navigate("/signup")}>Get Started</button>
+          {signedIn ? (
+            <button className="btn-nav-signup" onClick={() => navigate("/HomePage")}>Go to Dashboard</button>
+          ) : (
+            <>
+              <button className="btn-nav-login" onClick={() => navigate("/login")}>Log in</button>
+              <button className="btn-nav-signup" onClick={() => navigate("/signup")}>Get Started</button>
+            </>
+          )}
         </div>
       </nav>
 
@@ -341,6 +359,12 @@ function LandingPage() {
             <button className="lp-price-alt" onClick={() => buyPro("pro_annual")}>
               or $120/year (save $48)
             </button>
+            {signedIn && (
+              <p className="lp-price-account">
+                Buying as {signedIn.email}.{" "}
+                <span {...clickable(switchAccount)}>Not you?</span>
+              </p>
+            )}
           </div>
           </div>
 
