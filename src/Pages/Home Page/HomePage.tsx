@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../Hooks/usePageTitle';
 import { LoadingScreen } from '../../Components/LoadingScreen/LoadingScreen';
 import './HomePage.css';
+import { projectRuntimeMinutes } from '../Cue Input/cueTiming';
 import { projectCalendarDate } from '../../utils/projectDate';
 import logo from '../../Assets/Logo/LIVECUE-Logo.png';
 import { Project } from '../../Interfaces/Project/Project';
@@ -476,9 +477,12 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
           {visibleProjects.map(project => {
             const status = getStatusLabel(project.date);
             const days = daysUntil(project.date);
-            const durationH = project.duration.getHours();
-            const durationM = project.duration.getMinutes();
-            const durationStr = durationM > 0 ? `${durationH}hr ${durationM}min` : `${durationH}hr`;
+            // From the start and end themselves, so the card always agrees with
+            // the times shown beside it (they can be edited from the cue editor).
+            const runtimeMin = projectRuntimeMinutes(project.startTime, project.endTime);
+            const durationH = Math.floor(runtimeMin / 60);
+            const durationM = runtimeMin % 60;
+            const durationStr = durationH === 0 ? `${durationM}min` : durationM > 0 ? `${durationH}hr ${durationM}min` : `${durationH}hr`;
 
             return (
               <div key={project.firebaseID} className="hp-card">
