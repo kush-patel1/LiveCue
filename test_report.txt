@@ -13,133 +13,125 @@ FAIL src/App.test.tsx
           at Array.map (<anonymous>)
       at Emittery.emit (node_modules/emittery/index.js:258:23)
 
-[0;33mOne of your dependencies, babel-preset-react-app, is importing the
-"@babel/plugin-proposal-private-property-in-object" package without
-declaring it in its dependencies. This is currently working because
-"@babel/plugin-proposal-private-property-in-object" is already in your
-node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
+PASS src/Pages/Cue Input/importParsing.test.ts
+A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
+----------------------------------|---------|----------|---------|---------|---------------------------------------------
+File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
+----------------------------------|---------|----------|---------|---------|---------------------------------------------
+All files                         |   11.81 |    13.98 |    5.63 |   11.09 |                                             
+ src                              |       0 |        0 |       0 |       0 |                                             
+  App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
+  ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
+  index.tsx                       |       0 |      100 |     100 |       0 | 7-20                                        
+  reportWebVitals.ts              |       0 |        0 |       0 |       0 | 3-10                                        
+ src/Backend                      |       0 |        0 |       0 |       0 |                                             
+  firebase.js                     |       0 |        0 |       0 |       0 | 11-38                                       
+ src/Components/ErrorBoundary     |       0 |        0 |       0 |       0 |                                             
+  ErrorBoundary.tsx               |       0 |        0 |       0 |       0 | 12-42                                       
+ src/Components/Header            |       0 |      100 |       0 |       0 |                                             
+  Header.tsx                      |       0 |      100 |       0 |       0 | 7-12                                        
+ src/Components/Icons             |       0 |        0 |       0 |       0 |                                             
+  Icons.tsx                       |       0 |        0 |       0 |       0 | 7-126                                       
+ src/Components/LoadingScreen     |       0 |      100 |       0 |       0 |                                             
+  CredentialLoadingScreen.tsx     |       0 |      100 |       0 |       0 | 4                                           
+  LoadingScreen.tsx               |       0 |      100 |       0 |       0 | 4                                           
+ src/Components/PrintableCueSheet |       0 |        0 |       0 |       0 |                                             
+  PrintableCueSheet.tsx           |       0 |        0 |       0 |       0 | 13-61                                       
+ src/Components/ProtectedRoute    |       0 |        0 |       0 |       0 |                                             
+  ProtectedRoute.tsx              |       0 |        0 |       0 |       0 | 12-23                                       
+ src/Components/TimerDisplay      |       0 |        0 |       0 |       0 |                                             
+  TimerDisplay.tsx                |       0 |        0 |       0 |       0 | 12-68                                       
+ src/Components/UpgradeModal      |       0 |        0 |       0 |       0 |                                             
+  UpgradeModal.tsx                |       0 |        0 |       0 |       0 | 23-99                                       
+ src/Components/WelcomeModal      |       0 |        0 |       0 |       0 |                                             
+  WelcomeModal.tsx                |       0 |        0 |       0 |       0 | 13-52                                       
+ src/Config                       |       0 |        0 |       0 |       0 |                                             
+  planLimits.ts                   |       0 |      100 |     100 |       0 | 10                                          
+  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-38                                        
+ src/Demo                         |       0 |        0 |       0 |       0 |                                             
+  DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-342                                      
+  DemoBanner.tsx                  |       0 |        0 |       0 |       0 | 14-28                                       
+  DemoEditor.tsx                  |       0 |        0 |       0 |       0 | 14-216                                      
+  DemoHub.tsx                     |       0 |        0 |       0 |       0 | 7-118                                       
+  DemoLive.tsx                    |       0 |        0 |       0 |       0 | 11-127                                      
+  DemoTimer.tsx                   |       0 |        0 |       0 |       0 | 10-22                                       
+  demoData.ts                     |       0 |      100 |       0 |       0 | 10-33                                       
+ src/Hooks                        |       0 |        0 |       0 |       0 |                                             
+  useDialog.ts                    |       0 |        0 |       0 |       0 | 4-47                                        
+  usePageTitle.ts                 |       0 |        0 |       0 |       0 | 4-6                                         
+  usePlan.ts                      |       0 |        0 |       0 |       0 | 37-172                                      
+ src/Interfaces/Comment           |       0 |        0 |       0 |       0 |                                             
+  CueComment.ts                   |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/Cue               |       0 |        0 |       0 |       0 |                                             
+  Cue.ts                          |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/CustomField       |   15.38 |        0 |       0 |   18.18 |                                             
+  CustomField.ts                  |   15.38 |        0 |       0 |   18.18 | 24-46                                       
+ src/Interfaces/Folder            |       0 |        0 |       0 |       0 |                                             
+  Folder.ts                       |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/Project           |       0 |        0 |       0 |       0 |                                             
+  Project.ts                      |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/Responses         |       0 |        0 |       0 |       0 |                                             
+  ApiCallResponse.ts              |       0 |        0 |       0 |       0 |                                             
+  ApiCallResponseError.ts         |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/Snapshot          |       0 |        0 |       0 |       0 |                                             
+  ProjectSnapshot.ts              |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/Team              |       0 |        0 |       0 |       0 |                                             
+  Team.ts                         |       0 |        0 |       0 |       0 |                                             
+ src/Interfaces/User              |       0 |        0 |       0 |       0 |                                             
+  User.ts                         |       0 |        0 |       0 |       0 |                                             
+  UserProjectData.ts              |       0 |        0 |       0 |       0 |                                             
+ src/Pages/AcceptInvite           |       0 |        0 |       0 |       0 |                                             
+  AcceptInvite.tsx                |       0 |        0 |       0 |       0 | 13-168                                      
+ src/Pages/Admin Page             |       0 |        0 |       0 |       0 |                                             
+  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 18-641                                      
+ src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                                             
+  AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39                                       
+ src/Pages/Checkout               |       0 |        0 |       0 |       0 |                                             
+  CheckoutSuccess.tsx             |       0 |        0 |       0 |       0 | 11-101                                      
+ src/Pages/Contact Page           |       0 |        0 |       0 |       0 |                                             
+  ContactPage.tsx                 |       0 |        0 |       0 |       0 | 10-219                                      
+ src/Pages/Cue Input              |   29.17 |     31.6 |   16.81 |   28.49 |                                             
+  CueInput.tsx                    |       0 |        0 |       0 |       0 | 32-1272                                     
+  ImportWizard.tsx                |       0 |        0 |       0 |       0 | 33-621                                      
+  importParsing.ts                |      99 |    95.78 |     100 |     100 | 112,195,208,272,319-325,454-455,568,607-608 
+ src/Pages/Home Page              |       0 |        0 |       0 |       0 |                                             
+  HomePage.tsx                    |       0 |        0 |       0 |       0 | 30-707                                      
+ src/Pages/Landing Page           |       0 |      100 |       0 |       0 |                                             
+  LandingPage.tsx                 |       0 |      100 |       0 |       0 | 8-435                                       
+ src/Pages/Legal                  |       0 |      100 |       0 |       0 |                                             
+  PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                                       
+  TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                                       
+ src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                                             
+  LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 20-320                                      
+ src/Pages/Login Page             |       0 |        0 |       0 |       0 |                                             
+  Login.tsx                       |       0 |        0 |       0 |       0 | 17-139                                      
+  LoginProps.ts                   |       0 |        0 |       0 |       0 |                                             
+ src/Pages/NotFound               |       0 |        0 |       0 |       0 |                                             
+  NotFound.tsx                    |       0 |        0 |       0 |       0 | 6-17                                        
+ src/Pages/Pricing Page           |       0 |        0 |       0 |       0 |                                             
+  PricingPage.tsx                 |       0 |        0 |       0 |       0 | 11-269                                      
+ src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                                             
+  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-884                                      
+ src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                                             
+  SignUp.tsx                      |       0 |        0 |       0 |       0 | 16-152                                      
+  SignUpProps.ts                  |       0 |        0 |       0 |       0 |                                             
+ src/Pages/Timer                  |       0 |        0 |       0 |       0 |                                             
+  TimerView.tsx                   |       0 |        0 |       0 |       0 | 10-51                                       
+ src/Services/PlanService         |       0 |        0 |       0 |       0 |                                             
+  grantCheck.ts                   |       0 |        0 |       0 |       0 | 13-37                                       
+ src/Services/StripeService       |       0 |        0 |       0 |       0 |                                             
+  stripeService.ts                |       0 |        0 |       0 |       0 | 9-14                                        
+ src/Services/TeamService         |       0 |      100 |       0 |       0 |                                             
+  teamService.ts                  |       0 |      100 |       0 |       0 | 3-44                                        
+ src/utils                        |   10.63 |    16.66 |    7.69 |   10.81 |                                             
+  clickable.ts                    |       0 |        0 |       0 |       0 | 10-18                                       
+  exportCsv.ts                    |       0 |        0 |       0 |       0 | 5-46                                        
+  projectDate.ts                  |   71.42 |    58.33 |     100 |      80 | 15                                          
+  safeRedirect.ts                 |       0 |        0 |       0 |       0 | 10-17                                       
+----------------------------------|---------|----------|---------|---------|---------------------------------------------
 
-babel-preset-react-app is part of the create-react-app project, [1mwhich
-is not maintianed anymore[0;33m. It is thus unlikely that this bug will
-ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
-your devDependencies to work around this error. This will make this message
-go away.[0m
-  
-----------------------------------|---------|----------|---------|---------|-------------------
-File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
-----------------------------------|---------|----------|---------|---------|-------------------
-All files                         |       0 |        0 |       0 |       0 |                   
- src                              |       0 |        0 |       0 |       0 |                   
-  App.tsx                         |       0 |      100 |       0 |       0 | 35-44             
-  ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35             
-  index.tsx                       |       0 |      100 |     100 |       0 | 7-20              
-  reportWebVitals.ts              |       0 |        0 |       0 |       0 | 3-10              
- src/Backend                      |       0 |        0 |       0 |       0 |                   
-  firebase.js                     |       0 |        0 |       0 |       0 | 11-30             
- src/Components/ErrorBoundary     |       0 |        0 |       0 |       0 |                   
-  ErrorBoundary.tsx               |       0 |        0 |       0 |       0 | 12-42             
- src/Components/Header            |       0 |      100 |       0 |       0 |                   
-  Header.tsx                      |       0 |      100 |       0 |       0 | 7-12              
- src/Components/Icons             |       0 |        0 |       0 |       0 |                   
-  Icons.tsx                       |       0 |        0 |       0 |       0 | 7-126             
- src/Components/LoadingScreen     |       0 |      100 |       0 |       0 |                   
-  CredentialLoadingScreen.tsx     |       0 |      100 |       0 |       0 | 4                 
-  LoadingScreen.tsx               |       0 |      100 |       0 |       0 | 4                 
- src/Components/PrintableCueSheet |       0 |        0 |       0 |       0 |                   
-  PrintableCueSheet.tsx           |       0 |        0 |       0 |       0 | 13-61             
- src/Components/ProtectedRoute    |       0 |        0 |       0 |       0 |                   
-  ProtectedRoute.tsx              |       0 |        0 |       0 |       0 | 12-23             
- src/Components/TimerDisplay      |       0 |        0 |       0 |       0 |                   
-  TimerDisplay.tsx                |       0 |        0 |       0 |       0 | 12-68             
- src/Components/UpgradeModal      |       0 |        0 |       0 |       0 |                   
-  UpgradeModal.tsx                |       0 |        0 |       0 |       0 | 23-106            
- src/Components/WelcomeModal      |       0 |        0 |       0 |       0 |                   
-  WelcomeModal.tsx                |       0 |        0 |       0 |       0 | 13-52             
- src/Config                       |       0 |        0 |       0 |       0 |                   
-  planLimits.ts                   |       0 |      100 |     100 |       0 | 10                
-  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-38              
- src/Demo                         |       0 |        0 |       0 |       0 |                   
-  DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-342            
-  DemoBanner.tsx                  |       0 |        0 |       0 |       0 | 14-28             
-  DemoEditor.tsx                  |       0 |        0 |       0 |       0 | 14-216            
-  DemoHub.tsx                     |       0 |        0 |       0 |       0 | 7-118             
-  DemoLive.tsx                    |       0 |        0 |       0 |       0 | 11-127            
-  DemoTimer.tsx                   |       0 |        0 |       0 |       0 | 10-22             
-  demoData.ts                     |       0 |      100 |       0 |       0 | 10-33             
- src/Hooks                        |       0 |        0 |       0 |       0 |                   
-  useDialog.ts                    |       0 |        0 |       0 |       0 | 4-47              
-  usePageTitle.ts                 |       0 |        0 |       0 |       0 | 4-6               
-  usePlan.ts                      |       0 |        0 |       0 |       0 | 37-172            
- src/Interfaces/Comment           |       0 |        0 |       0 |       0 |                   
-  CueComment.ts                   |       0 |        0 |       0 |       0 |                   
- src/Interfaces/Cue               |       0 |        0 |       0 |       0 |                   
-  Cue.ts                          |       0 |        0 |       0 |       0 |                   
- src/Interfaces/CustomField       |       0 |        0 |       0 |       0 |                   
-  CustomField.ts                  |       0 |        0 |       0 |       0 | 7-46              
- src/Interfaces/Folder            |       0 |        0 |       0 |       0 |                   
-  Folder.ts                       |       0 |        0 |       0 |       0 |                   
- src/Interfaces/Project           |       0 |        0 |       0 |       0 |                   
-  Project.ts                      |       0 |        0 |       0 |       0 |                   
- src/Interfaces/Responses         |       0 |        0 |       0 |       0 |                   
-  ApiCallResponse.ts              |       0 |        0 |       0 |       0 |                   
-  ApiCallResponseError.ts         |       0 |        0 |       0 |       0 |                   
- src/Interfaces/Snapshot          |       0 |        0 |       0 |       0 |                   
-  ProjectSnapshot.ts              |       0 |        0 |       0 |       0 |                   
- src/Interfaces/Team              |       0 |        0 |       0 |       0 |                   
-  Team.ts                         |       0 |        0 |       0 |       0 |                   
- src/Interfaces/User              |       0 |        0 |       0 |       0 |                   
-  User.ts                         |       0 |        0 |       0 |       0 |                   
-  UserProjectData.ts              |       0 |        0 |       0 |       0 |                   
- src/Pages/AcceptInvite           |       0 |        0 |       0 |       0 |                   
-  AcceptInvite.tsx                |       0 |        0 |       0 |       0 | 13-168            
- src/Pages/Admin Page             |       0 |        0 |       0 |       0 |                   
-  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 18-641            
- src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                   
-  AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39             
- src/Pages/Checkout               |       0 |        0 |       0 |       0 |                   
-  CheckoutSuccess.tsx             |       0 |        0 |       0 |       0 | 11-101            
- src/Pages/Contact Page           |       0 |        0 |       0 |       0 |                   
-  ContactPage.tsx                 |       0 |        0 |       0 |       0 | 10-219            
- src/Pages/Cue Input              |       0 |        0 |       0 |       0 |                   
-  CueInput.tsx                    |       0 |        0 |       0 |       0 | 31-855            
-  ImportWizard.tsx                |       0 |        0 |       0 |       0 | 29-509            
-  importParsing.ts                |       0 |        0 |       0 |       0 | 38-318            
- src/Pages/Home Page              |       0 |        0 |       0 |       0 |                   
-  HomePage.tsx                    |       0 |        0 |       0 |       0 | 29-706            
- src/Pages/Landing Page           |       0 |      100 |       0 |       0 |                   
-  LandingPage.tsx                 |       0 |      100 |       0 |       0 | 8-435             
- src/Pages/Legal                  |       0 |      100 |       0 |       0 |                   
-  PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191             
-  TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232             
- src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                   
-  LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 19-319            
- src/Pages/Login Page             |       0 |        0 |       0 |       0 |                   
-  Login.tsx                       |       0 |        0 |       0 |       0 | 17-139            
-  LoginProps.ts                   |       0 |        0 |       0 |       0 |                   
- src/Pages/NotFound               |       0 |        0 |       0 |       0 |                   
-  NotFound.tsx                    |       0 |        0 |       0 |       0 | 6-17              
- src/Pages/Pricing Page           |       0 |        0 |       0 |       0 |                   
-  PricingPage.tsx                 |       0 |        0 |       0 |       0 | 11-269            
- src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                   
-  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-884            
- src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                   
-  SignUp.tsx                      |       0 |        0 |       0 |       0 | 16-152            
-  SignUpProps.ts                  |       0 |        0 |       0 |       0 |                   
- src/Pages/Timer                  |       0 |        0 |       0 |       0 |                   
-  TimerView.tsx                   |       0 |        0 |       0 |       0 | 10-51             
- src/Services/PlanService         |       0 |        0 |       0 |       0 |                   
-  grantCheck.ts                   |       0 |        0 |       0 |       0 | 13-37             
- src/Services/StripeService       |       0 |        0 |       0 |       0 |                   
-  stripeService.ts                |       0 |        0 |       0 |       0 | 9-14              
- src/Services/TeamService         |       0 |      100 |       0 |       0 |                   
-  teamService.ts                  |       0 |      100 |       0 |       0 | 3-44              
- src/utils                        |       0 |        0 |       0 |       0 |                   
-  clickable.ts                    |       0 |        0 |       0 |       0 | 10-18             
-  exportCsv.ts                    |       0 |        0 |       0 |       0 | 5-46              
-  safeRedirect.ts                 |       0 |        0 |       0 |       0 | 10-17             
-----------------------------------|---------|----------|---------|---------|-------------------
-Test Suites: 1 failed, 1 total
-Tests:       0 total
+Test Suites: 1 failed, 1 passed, 2 total
+Tests:       162 passed, 162 total
 Snapshots:   0 total
-Time:        4.272 s
+Time:        5.025 s
 Ran all test suites.
