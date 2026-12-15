@@ -18,6 +18,8 @@ interface ImportWizardProps {
   projectDate: Date;
   /** The show's start time; the first cue starts here when a sheet has no times. */
   projectStartTime?: Date;
+  /** Where cues without a start time begin: right after the sheet's last cue. Overrides projectStartTime. */
+  defaultStartTime?: Date;
   fields: CustomField[];
   existingCueCount: number;
   onClose: () => void;
@@ -41,6 +43,7 @@ export function ImportWizard({
   projectStartTime,
   fields,
   existingCueCount,
+  defaultStartTime,
   onClose,
   onImport,
 }: ImportWizardProps) {
@@ -105,6 +108,19 @@ export function ImportWizard({
   const processFile = async (file: File) => {
     setError('');
     try {
+      if (/\.csv$/i.test(file.name)) {
+        // Read CSV as text: SheetJS would turn "12/20/2026 18:30" into a date
+        // and drop the time before we ever see it.
+        const data = parsePastedText(await file.text());
+        if (!data) {
+          setError('Couldn’t find a header row and data in that file. Make sure the first rows are column names (like Title, Start, End) with cues below.');
+          return;
+        }
+        setWorkbookSheets([]);
+        setFileName(file.name);
+        startMapping(data);
+        return;
+      }
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: 'array' });
       const sheets = workbook.SheetNames.map((name) => {
@@ -197,13 +213,16 @@ export function ImportWizard({
   const startMapped = targets.some((t) => t === 'startTime');
   const endMapped = targets.some((t) => t === 'endTime' || t === 'duration');
 
-  const defaultStart = projectStartTime && !isNaN(new Date(projectStartTime).getTime())
-    ? `${pad2(new Date(projectStartTime).getHours())}:${pad2(new Date(projectStartTime).getMinutes())}`
+  const startAnchor = defaultStartTime ?? projectStartTime;
+  const defaultStart = startAnchor && !isNaN(new Date(startAnchor).getTime())
+    ? `${pad2(new Date(startAnchor).getHours())}:${pad2(new Date(startAnchor).getMinutes())}`
     : undefined;
 
   const continueToReview = () => {
     if (!sheet) return;
-    const result = buildCues(sheet, targets, workingFields, { defaultStart });
+    // Ids of fields removed in step 1 stay reserved, so a same-named new
+    // column doesn't revive the removed field's old values.
+    const result = buildCues(sheet, targets, workingFields, { defaultStart, reservedIds: fields.map((f) => f.id) });
     if (result.cues.length === 0) {
       setError('No data rows found with the current mapping.');
       return;
@@ -555,7 +574,7 @@ export function ImportWizard({
             {issueCount > 0 && (
               <ul className="imp-issue-list" aria-label="Rows that need a fix">
                 {rowIssues.map((r, i) => r.length > 0 && (
-                  <li key={i}>Row {i + 1}{parsedCues[i].title ? ` (${parsedCues[i].title})` : ''}: {r.join('; ')}</li>
+                  <li key={i}>Cue {existingCueCount + i + 1}{parsedCues[i].title ? ` (${parsedCues[i].title})` : ''}: {r.join('; ')}</li>
                 )).filter(Boolean).slice(0, 6)}
                 {issueCount > 6 && <li>…and {issueCount - 6} more</li>}
               </ul>
@@ -586,13 +605,13 @@ export function ImportWizard({
                       </td>
                       <td>
                         <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('start')) ? ' imp-cell-bad' : ''}${cue.inferred?.includes('startTime') ? ' imp-cell-auto' : ''}`}
-                          value={cue.startTime} placeholder="e.g. 6:30 PM" aria-label={`Row ${i + 1} start time`}
+                          value={cue.startTime} placeholder="e.g. 18:30 or 6:30 PM" aria-label={`Row ${i + 1} start time`}
                           title={cue.inferred?.includes('startTime') ? 'Filled in from the previous cue’s end' : undefined}
                           onChange={(e) => handleCellEdit(i, 'startTime', e.target.value)} />
                       </td>
                       <td>
                         <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('end')) ? ' imp-cell-bad' : ''}${cue.inferred?.includes('endTime') ? ' imp-cell-auto' : ''}`}
-                          value={cue.endTime} placeholder="e.g. 6:45 PM" aria-label={`Row ${i + 1} end time`}
+                          value={cue.endTime} placeholder="e.g. 18:45 or 6:45 PM" aria-label={`Row ${i + 1} end time`}
                           title={cue.inferred?.includes('endTime') ? 'Filled in from the next cue’s start or the duration' : undefined}
                           onChange={(e) => handleCellEdit(i, 'endTime', e.target.value)} />
                       </td>

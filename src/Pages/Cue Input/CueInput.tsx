@@ -58,8 +58,59 @@ function describeSaveError(err: unknown): string {
   return 'Some changes couldn’t be saved.';
 }
 
-function AutoTextarea({ value, onChange, placeholder, className, ariaLabel }: {
+// <input type="time"> fires onChange for every complete value while typing
+// ("07:00" → "07:15" → "19:15" for 0715PM), and each one used to save and shift
+// the next cue. This keeps the typed value local and commits on blur/Enter.
+function TimeField({ value, onCommit, ariaLabel, onBlur, disabled }: {
+  value: string; onCommit: (v: string) => void; ariaLabel: string; onBlur?: () => void; disabled?: boolean;
+}) {
+  // Uncontrolled on purpose: a controlled time input gets reset by React
+  // mid-typing (partial entries report ""), so the browser owns the value
+  // while focused and we sync it from props only when it isn't.
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current && document.activeElement !== ref.current) ref.current.value = value;
+  }, [value]);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCommitted = useRef(value);
+  useEffect(() => { lastCommitted.current = value; }, [value]);
+  useEffect(() => () => { if (idleTimer.current) clearTimeout(idleTimer.current); }, []);
+  const commitValue = () => {
+    const v = ref.current?.value ?? '';
+    if (v !== lastCommitted.current) { lastCommitted.current = v; onCommit(v); }
+  };
+  const commit = () => {
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    commitValue();
+    onBlur?.();
+  };
+  // Tab moves between the hour/minute/AM-PM parts without leaving the input,
+  // so a complete time also commits after a short pause in typing.
+  const onInput = () => {
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => { if (ref.current?.value) commitValue(); }, 1200);
+  };
+  return (
+    <input
+      ref={ref}
+      className="ci-time-input"
+      type="time"
+      aria-label={ariaLabel}
+      defaultValue={value}
+      disabled={disabled}
+      onInput={onInput}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape' && ref.current) { ref.current.value = value; ref.current.blur(); }
+      }}
+    />
+  );
+}
+
+function AutoTextarea({ value, onChange, placeholder, className, ariaLabel, onBlur, readOnly }: {
   value: string; onChange: (v: string) => void; placeholder?: string; className?: string; ariaLabel?: string;
+  onBlur?: () => void; readOnly?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -76,14 +127,17 @@ function AutoTextarea({ value, onChange, placeholder, className, ariaLabel }: {
       aria-label={ariaLabel}
       value={value}
       rows={1}
+      readOnly={readOnly}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
     />
   );
 }
 
-function SortableFieldHeader({ field, onRemove }: {
+function SortableFieldHeader({ field, onRemove, editable }: {
   field: CustomField;
   onRemove: (id: string) => void;
+  editable: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: field.id });
@@ -93,9 +147,9 @@ function SortableFieldHeader({ field, onRemove }: {
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
       className="ci-col-field ci-th"
     >
-      <div className="ci-col-drag-handle" {...attributes} {...listeners} title="Drag to reorder column">⠿</div>
+      {editable && <div className="ci-col-drag-handle" {...attributes} {...listeners} title="Drag to reorder column">⠿</div>}
       <span>{field.label}</span>
-      <button className="ci-th-remove" onClick={() => onRemove(field.id)} title={`Remove ${field.label}`}>×</button>
+      {editable && <button className="ci-th-remove" onClick={() => onRemove(field.id)} title={`Remove ${field.label}`} aria-label={`Remove ${field.label} column`}>×</button>}
     </div>
   );
 }
@@ -116,9 +170,10 @@ function cascadeFrom(cues: Cue[], startIndex: number): Cue[] {
 }
 
 function SortableCueRow({
-  cue, index, fields, isLast, dragEnabled, onInputChange, onTimeChange, onDurationChange, onDelete, onOpenComments, commentCount,
+  cue, index, fields, isLast, dragEnabled, editable, onFieldBlur, onInputChange, onTimeChange, onDurationChange, onDelete, onOpenComments, commentCount,
 }: {
-  cue: Cue; index: number; fields: CustomField[]; isLast: boolean; dragEnabled: boolean;
+  cue: Cue; index: number; fields: CustomField[]; isLast: boolean; dragEnabled: boolean; editable: boolean;
+  onFieldBlur: (id: string) => void;
   onInputChange: (index: number, fieldId: string, value: string) => void;
   onTimeChange: (index: number, field: 'startTime' | 'endTime', timeStr: string) => void;
   onDurationChange: (index: number, minutes: number) => void;
@@ -161,29 +216,31 @@ function SortableCueRow({
           placeholder="Untitled cue"
           ariaLabel={`Cue ${cue.cueNumber} title`}
           value={cue.title}
+          readOnly={!editable}
+          onBlur={() => onFieldBlur(cue.id)}
           onChange={(v) => onInputChange(index, 'title', v)}
         />
       </div>
 
       {/* Start time */}
       <div className="ci-col-field">
-        <input
-          className="ci-time-input"
-          type="time"
-          aria-label={`Cue ${cue.cueNumber} start time`}
+        <TimeField
+          ariaLabel={`Cue ${cue.cueNumber} start time`}
           value={toTimeInput(cue.startTime)}
-          onChange={(e) => onTimeChange(index, 'startTime', e.target.value)}
+          onCommit={(v) => onTimeChange(index, 'startTime', v)}
+          onBlur={() => onFieldBlur(cue.id)}
+          disabled={!editable}
         />
       </div>
 
       {/* End time */}
       <div className="ci-col-field">
-        <input
-          className="ci-time-input"
-          type="time"
-          aria-label={`Cue ${cue.cueNumber} end time`}
+        <TimeField
+          ariaLabel={`Cue ${cue.cueNumber} end time`}
           value={toTimeInput(cue.endTime)}
-          onChange={(e) => onTimeChange(index, 'endTime', e.target.value)}
+          onCommit={(v) => onTimeChange(index, 'endTime', v)}
+          onBlur={() => onFieldBlur(cue.id)}
+          disabled={!editable}
         />
       </div>
 
@@ -196,6 +253,7 @@ function SortableCueRow({
           min="0"
           aria-label={`Cue ${cue.cueNumber} duration in minutes`}
           defaultValue={durationMinutes}
+          readOnly={!editable}
           onBlur={(e) => {
             const m = parseInt(e.target.value, 10);
             if (!isNaN(m) && m >= 0 && m !== durationMinutes) onDurationChange(index, m);
@@ -210,15 +268,13 @@ function SortableCueRow({
       {fields.map((field) => (
         <div key={field.id} className="ci-col-field">
           {field.type === 'time' ? (
-            <input
-              className="ci-time-input"
-              type="time"
-              aria-label={`${field.label} for cue ${cue.cueNumber}`}
+            <TimeField
+              ariaLabel={`${field.label} for cue ${cue.cueNumber}`}
               value={cue.fieldValues[field.id] ? toTimeInput(cue.fieldValues[field.id]) : ''}
-              onChange={(e) => {
-                // Clearing the time clears the value instead of being ignored.
-                onInputChange(index, field.id, e.target.value ? fromTimeInput(e.target.value, cue.startTime) : '');
-              }}
+              // Clearing the time clears the value instead of being ignored.
+              onCommit={(v) => onInputChange(index, field.id, v ? fromTimeInput(v, cue.startTime) : '')}
+              onBlur={() => onFieldBlur(cue.id)}
+              disabled={!editable}
             />
           ) : (
             <AutoTextarea
@@ -226,6 +282,8 @@ function SortableCueRow({
               placeholder="—"
               ariaLabel={`${field.label} for cue ${cue.cueNumber}`}
               value={cue.fieldValues[field.id] || ''}
+              readOnly={!editable}
+              onBlur={() => onFieldBlur(cue.id)}
               onChange={(v) => onInputChange(index, field.id, v)}
             />
           )}
@@ -239,7 +297,7 @@ function SortableCueRow({
           title="Comments"
           aria-label={`Comments on cue ${cue.cueNumber}`}
         ><IconMessage size={15} />{commentCount > 0 ? <span className="ci-cmt-count">{commentCount}</span> : null}</button>
-        <button className="ci-del-btn" onClick={() => onDelete(cue.id)} title="Delete cue" aria-label={`Delete cue ${cue.cueNumber}`}><IconX size={15} /></button>
+        {editable && <button className="ci-del-btn" onClick={() => onDelete(cue.id)} title="Delete cue" aria-label={`Delete cue ${cue.cueNumber}`}><IconX size={15} /></button>}
       </div>
     </div>
   );
@@ -293,10 +351,27 @@ function CueInput({ projects }: CueInputProps) {
   const failedRef = useRef<Map<string, CuePatch>>(new Map());
   const inflightRef = useRef(0);
 
+  // Edits still unsaved when the tab is closed or reloaded are parked in
+  // localStorage (synchronously — network writes can't finish during unload)
+  // and re-sent the next time this project is opened.
+  const unsavedKey = `lc_unsaved_${projectId}`;
+  const stashUnsaved = () => {
+    const all: Record<string, CuePatch> = {};
+    failedRef.current.forEach((patch, id) => { all[id] = { ...patch }; });
+    patchesRef.current.forEach((patch, id) => { all[id] = { ...(all[id] || {}), ...patch }; });
+    try {
+      if (Object.keys(all).length) localStorage.setItem(unsavedKey, JSON.stringify({ at: Date.now(), patches: all }));
+    } catch { /* storage full or blocked — nothing more we can do during unload */ }
+  };
+
   const refreshSaveStatus = () => {
     if (failedRef.current.size > 0) setSaveStatus('error');
     else if (patchesRef.current.size > 0 || inflightRef.current > 0) setSaveStatus('saving');
-    else { setSaveStatus('saved'); setSaveError(null); }
+    else {
+      setSaveStatus('saved');
+      setSaveError(null);
+      try { localStorage.removeItem(unsavedKey); } catch { /* ignore */ }
+    }
   };
 
   const releaseIfIdle = (id: string) => {
@@ -368,9 +443,12 @@ function CueInput({ projects }: CueInputProps) {
   // and warn before closing the tab while changes are still unsaved.
   const flushAllRef = useRef(flushAll);
   flushAllRef.current = flushAll;
+  const stashUnsavedRef = useRef(stashUnsaved);
+  stashUnsavedRef.current = stashUnsaved;
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (patchesRef.current.size === 0 && inflightRef.current === 0 && failedRef.current.size === 0) return;
+      stashUnsavedRef.current();
       flushAllRef.current();
       e.preventDefault();
       e.returnValue = '';
@@ -475,7 +553,19 @@ function CueInput({ projects }: CueInputProps) {
         return remote.map((r) => {
           const local = prevById.get(r.id);
           if (!local || !pendingRef.current.has(r.id)) return r;
-          return { ...r, title: local.title, startTime: local.startTime, endTime: local.endTime, fieldValues: local.fieldValues };
+          // Overlay only what this user has typed but not yet saved, so a
+          // collaborator's change to another field of the same cue still shows.
+          const keys = Object.keys({ ...(failedRef.current.get(r.id) || {}), ...(patchesRef.current.get(r.id) || {}) });
+          const merged: Cue = { ...r, fieldValues: { ...r.fieldValues } };
+          keys.forEach((k) => {
+            if (k === 'title' || k === 'startTime' || k === 'endTime') merged[k] = local[k];
+            else if (k === 'fieldValues') merged.fieldValues = local.fieldValues;
+            else if (k.startsWith('fieldValues.')) {
+              const f = k.slice('fieldValues.'.length);
+              merged.fieldValues[f] = local.fieldValues[f] ?? '';
+            }
+          });
+          return merged;
         });
       });
       setLoading(false);
@@ -486,6 +576,33 @@ function CueInput({ projects }: CueInputProps) {
     });
     return unsub;
   }, [projectId]);
+
+  // Re-send edits parked by a previous visit's unload (see stashUnsaved),
+  // once the cues have loaded — only for cues that still exist, and only if
+  // they're recent (a week-old stash would overwrite newer work).
+  const replayedRef = useRef(false);
+  useEffect(() => {
+    if (loading || replayedRef.current || !canEdit) return;
+    replayedRef.current = true;
+    let stash: { at: number; patches: Record<string, CuePatch> } | null = null;
+    try { stash = JSON.parse(localStorage.getItem(unsavedKey) || 'null'); } catch { stash = null; }
+    try { localStorage.removeItem(unsavedKey); } catch { /* ignore */ }
+    if (!stash?.patches || Date.now() - stash.at > 24 * 60 * 60 * 1000) return;
+    const ids = new Set(cues.map((c) => c.id));
+    setCues((prev) => prev.map((c) => {
+      const patch = stash!.patches[c.id];
+      if (!patch) return c;
+      const next: Cue = { ...c, fieldValues: { ...c.fieldValues } };
+      Object.entries(patch).forEach(([k, v]) => {
+        if (k === 'title' || k === 'startTime' || k === 'endTime') next[k] = v;
+        else if (k === 'fieldValues') next.fieldValues = v;
+        else if (k.startsWith('fieldValues.')) next.fieldValues[k.slice(12)] = v;
+      });
+      return next;
+    }));
+    Object.entries(stash.patches).forEach(([id, patch]) => { if (ids.has(id)) queueCuePatch(id, patch); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, canEdit]);
 
   // Real-time comments for the whole project (drives per-cue counts + the panel)
   useEffect(() => {
@@ -595,11 +712,14 @@ function CueInput({ projects }: CueInputProps) {
   }, [commentsCueId, showHistory, showFieldModal, deleteCueId]);
 
   // Writes first-cue startTime and cue count back to the project doc so the homepage reflects changes
-  const syncProjectMeta = (updatedCues: Cue[]) => {
+  // The show's start time follows the first cue only when that cue's time is
+  // set on purpose (edit, first add, import) — not when cues are reordered or
+  // deleted, which used to quietly move the show's start.
+  const syncProjectMeta = (updatedCues: Cue[], { updateStart = true } = {}) => {
     if (!projectId) return;
     updateDoc(doc(db, 'projects', projectId), {
       cueAmount: updatedCues.length,
-      ...(updatedCues.length > 0 && { startTime: new Date(updatedCues[0].startTime) }),
+      ...(updateStart && updatedCues.length > 0 && { startTime: new Date(updatedCues[0].startTime) }),
     }).catch(err => console.error('Error syncing project meta:', err));
   };
 
@@ -660,7 +780,14 @@ function CueInput({ projects }: CueInputProps) {
     const start = new Date(cue.startTime).getTime();
     const end = new Date(cue.endTime).getTime();
     if (field === 'startTime') {
-      const newStart = new Date(fromTimeInput(timeStr, cue.startTime));
+      // Pick the day for this clock time that lands closest to where the cue
+      // sits in the show (the previous cue's end, or its current start). Using
+      // the cue's own date moved a past-midnight cue a whole day later.
+      const anchor = index > 0 ? new Date(cues[index - 1].endTime).getTime() : start;
+      const sameDay = dayjs(fromTimeInput(timeStr, cue.startTime));
+      const newStart = [sameDay.subtract(1, 'day'), sameDay, sameDay.add(1, 'day')]
+        .map((d) => d.toDate())
+        .reduce((best, d) => (Math.abs(d.getTime() - anchor) < Math.abs(best.getTime() - anchor) ? d : best));
       // Moving the start past the end carries the end along (same length)
       // instead of leaving a negative-length cue.
       const newEnd = newStart.getTime() > end ? new Date(newStart.getTime() + Math.max(0, end - start)) : new Date(end);
@@ -707,7 +834,7 @@ function CueInput({ projects }: CueInputProps) {
         }
       });
       await batch.commit();
-      syncProjectMeta(reordered);
+      syncProjectMeta(reordered, { updateStart: false });
     } catch (err) {
       setCues(previous);
       reportError(err, 'Couldn’t save the new cue order.');
@@ -778,6 +905,8 @@ function CueInput({ projects }: CueInputProps) {
 
   const removeField = async (id: string) => {
     if (!canEdit) return;
+    // Free plans can't add columns back, so they can't remove them either.
+    if (!canUseCustomFields()) { setUpgradeFeature('customFields'); return; }
     const field = fields.find((f) => f.id === id);
     const used = cues.filter((c) => (c.fieldValues[id] || '').trim()).length;
     if (used > 0 && !window.confirm(`Remove the "${field?.label}" column? ${used} cue${used !== 1 ? 's have' : ' has'} a value in it, which will be hidden.`)) return;
@@ -818,7 +947,7 @@ function CueInput({ projects }: CueInputProps) {
         }
       });
       await batch.commit();
-      syncProjectMeta(remaining);
+      syncProjectMeta(remaining, { updateStart: false });
     } catch (err) {
       setCues(previous);
       reportError(err, 'Couldn’t delete that cue.');
@@ -865,7 +994,7 @@ function CueInput({ projects }: CueInputProps) {
     }
     const all = [...cues, ...created];
     setCues(all);
-    syncProjectMeta(all);
+    syncProjectMeta(all, { updateStart: cues.length === 0 });
   };
 
   if (projectMissing) {
@@ -899,10 +1028,10 @@ function CueInput({ projects }: CueInputProps) {
             {!online && saveStatus !== 'error' && '● Offline — will save when reconnected'}
             {online && saveStatus === 'saving' && '● Saving…'}
             {online && saveStatus === 'saved'  && '✓ All changes saved'}
-            {saveStatus === 'error'  && '⚠ Not saved'}
+            {saveStatus === 'error'  && <button className="ci-save-retry" onClick={retryFailed} title="Retry saving">⚠ Not saved — retry</button>}
           </span>
           <span className="ci-count-badge">{cues.length} cue{cues.length !== 1 ? 's' : ''}</span>
-          <button className="ci-btn-ghost" onClick={() => canUseCustomFields() ? setShowFieldModal(true) : setUpgradeFeature('customFields')}><IconSettings size={15} /> Fields</button>
+          {canEdit && <button className="ci-btn-ghost" onClick={() => canUseCustomFields() ? setShowFieldModal(true) : setUpgradeFeature('customFields')}><IconSettings size={15} /> Fields</button>}
           {canEdit && <button className="ci-btn-ghost" onClick={() => canUseAIImport(0) ? setShowAIImport(true) : setUpgradeFeature('aiImport')} disabled={!project}><IconUpload size={15} /> Import</button>}
           <button
             className={`ci-btn-ghost${autoTiming ? ' ci-btn-ghost--on' : ''}`}
@@ -919,8 +1048,9 @@ function CueInput({ projects }: CueInputProps) {
       {saveError && (
         <div className="ci-error-banner" role="alert">
           <span>⚠ {saveError}</span>
-          {failedRef.current.size > 0 && <button onClick={retryFailed}>Retry</button>}
-          <button className="ci-error-dismiss" onClick={() => setSaveError(null)} aria-label="Dismiss">×</button>
+          {failedRef.current.size > 0
+            ? <button onClick={retryFailed}>Retry</button>
+            : <button className="ci-error-dismiss" onClick={() => setSaveError(null)} aria-label="Dismiss">×</button>}
         </div>
       )}
 
@@ -945,7 +1075,7 @@ function CueInput({ projects }: CueInputProps) {
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleColDragEnd}>
               <SortableContext items={fields.map(f => f.id)} strategy={horizontalListSortingStrategy}>
                 {fields.map(f => (
-                  <SortableFieldHeader key={f.id} field={f} onRemove={removeField} />
+                  <SortableFieldHeader key={f.id} field={f} onRemove={removeField} editable={canEdit && canUseCustomFields()} />
                 ))}
               </SortableContext>
             </DndContext>
@@ -963,6 +1093,8 @@ function CueInput({ projects }: CueInputProps) {
                   fields={fields}
                   isLast={index === cues.length - 1}
                   dragEnabled={canDragReorder() && canEdit}
+                  editable={canEdit}
+                  onFieldBlur={flushCue}
                   onInputChange={handleInputChange}
                   onTimeChange={handleTimeChange}
                   onDurationChange={handleDurationChange}
@@ -1018,6 +1150,7 @@ function CueInput({ projects }: CueInputProps) {
           projectStartTime={project.startTime}
           fields={fields}
           existingCueCount={cues.length}
+          defaultStartTime={cues.length > 0 ? new Date(cues[cues.length - 1].endTime) : undefined}
           onClose={() => setShowAIImport(false)}
           onImport={handleImport}
         />

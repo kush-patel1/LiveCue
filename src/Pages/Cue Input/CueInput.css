@@ -1131,3 +1131,4 @@
 .ci-error-banner .ci-error-dismiss { margin-left: auto; border: none; font-size: 16px; padding: 0 4px; }
 .ci-save-offline { color: #d9a53c; background: rgba(240, 193, 78, 0.12); }
 .ci-add-row[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+.ci-save-retry { background: none; border: none; color: inherit; font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }

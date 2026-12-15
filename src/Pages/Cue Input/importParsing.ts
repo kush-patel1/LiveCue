@@ -45,7 +45,10 @@ export function normalizeHeader(h: string): string {
 type BuiltinKey = 'title' | 'startTime' | 'endTime' | 'duration';
 
 const BUILTIN_SYNONYMS: Record<BuiltinKey, string[]> = {
-  title: ['title', 'cue', 'cuename', 'cuetitle', 'item', 'segment', 'event', 'description', 'name', 'program', 'programme', 'act', 'whatshappening', 'activity', 'agendaitem'],
+  // Ordered strongest-first: pass 1 of autoMapColumns tries synonyms in this
+  // order, so a "Cue" column of text cue labels ("LX Q1") doesn't beat
+  // "Description"/"Segment" just because it sits further left.
+  title: ['title', 'cuetitle', 'cuename', 'segment', 'description', 'agendaitem', 'program', 'programme', 'event', 'activity', 'whatshappening', 'item', 'act', 'name', 'cue'],
   startTime: ['start', 'starttime', 'begin', 'begins', 'from', 'timein', 'timestart', 'startclock', 'time', 'clock', 'scheduled', 'go', 'gotime'],
   endTime: ['end', 'endtime', 'finish', 'finishes', 'to', 'timeout', 'timeend', 'until', 'stop', 'endclock'],
   duration: ['duration', 'length', 'dur', 'runtime', 'runningtime', 'mins', 'minutes', 'min', 'timeallotted', 'allotted', 'allottedtime', 'len'],
@@ -135,9 +138,12 @@ export function parseTimeRange(raw: string): { start: string; end: string } | nu
   if (parts.length !== 2) return null;
   const end = parseTimeOfDay(parts[1]);
   if (!end) return null;
-  let start = parseTimeOfDay(parts[0]);
-  if (!start) return null;
   const endSuffix = parts[1].match(/([ap])\.?\s*(?:m\.?)?$/i);
+  // A bare-hour start only means a time when the end carries am/pm ("6-7 PM");
+  // otherwise "1-2" is just numbers.
+  const bareHour = endSuffix && /^\d{1,2}$/.test(parts[0]) && parseInt(parts[0], 10) <= 23 ? `${parts[0].padStart(2, '0')}:00` : null;
+  let start = parseTimeOfDay(parts[0]) ?? bareHour;
+  if (!start) return null;
   const startHasSuffix = /[ap]\.?\s*(?:m\.?)?$/i.test(parts[0]);
   if (endSuffix && !startHasSuffix) {
     const withSuffix = parseTimeOfDay(`${parts[0]} ${endSuffix[1]}m`);
@@ -254,18 +260,24 @@ export function autoMapColumns(sheet: SheetData, fields: CustomField[]): MapTarg
   const fits = (c: Candidate, col: number): boolean => {
     if (c.key === 'title' && (numericCol[col] || timeCol[col])) return false;
     if ((c.key === 'startTime' || c.key === 'endTime') && numericCol[col] && !timeCol[col]) return false;
+    // "Start Date" / "End Date" hold calendar dates, not clock times — the
+    // whole-word match on "start"/"end" must not claim them.
+    if ((c.key === 'startTime' || c.key === 'endTime') && tokens[col].includes('date') && !timeCol[col]) return false;
     return true;
   };
 
-  // Pass 1: exact normalized match.
+  // Pass 1: exact normalized match. Synonyms are tried in priority order (then
+  // columns left to right), so the strongest header wins, not the leftmost.
   for (const c of candidates) {
     if (taken.has(c.key)) continue;
-    for (let col = 0; col < n; col++) {
-      if (targets[col] !== 'skip' || !norm[col] || !fits(c, col)) continue;
-      if (c.names.includes(norm[col])) {
-        targets[col] = c.target;
-        taken.add(c.key);
-        break;
+    outer: for (const syn of c.names) {
+      for (let col = 0; col < n; col++) {
+        if (targets[col] !== 'skip' || !norm[col] || !fits(c, col)) continue;
+        if (norm[col] === syn) {
+          targets[col] = c.target;
+          taken.add(c.key);
+          break outer;
+        }
       }
     }
   }
@@ -273,30 +285,57 @@ export function autoMapColumns(sheet: SheetData, fields: CustomField[]): MapTarg
   // Pass 2: whole-word match ("Scheduled Start (EST)" → start), or a longer
   // synonym contained in the header ("Speakers" → speaker). Plain substring
   // matching misfired on headers like "Vendor" (end) and "Contact" (act).
-  for (const c of candidates) {
-    if (taken.has(c.key)) continue;
-    for (let col = 0; col < n; col++) {
-      if (targets[col] !== 'skip' || norm[col].length < 2 || !fits(c, col)) continue;
-      const hit = c.names.some((syn) =>
-        (!EXACT_ONLY.has(syn) && tokens[col].includes(syn)) ||
-        (syn.length >= 6 && norm[col].includes(syn)));
-      if (hit) {
-        targets[col] = c.target;
-        taken.add(c.key);
-        break;
+  //
+  // Round A only accepts the synonym as the header's last word (its head noun,
+  // ignoring a "(EST)"-style suffix), so "Session Title" beats an earlier
+  // "Event Type" for the title; round B is the looser any-word match.
+  const headTokens = sheet.headers.map((h) => headerTokens(h.replace(/\([^)]*\)/g, ' ')));
+  for (const round of ['head', 'any'] as const) {
+    for (const c of candidates) {
+      if (taken.has(c.key)) continue;
+      for (let col = 0; col < n; col++) {
+        if (targets[col] !== 'skip' || norm[col].length < 2 || !fits(c, col)) continue;
+        const hit = c.names.some((syn) => round === 'head'
+          ? !EXACT_ONLY.has(syn) && headTokens[col][headTokens[col].length - 1] === syn
+          : (!EXACT_ONLY.has(syn) && tokens[col].includes(syn)) ||
+            (syn.length >= 6 && norm[col].includes(syn)));
+        if (hit) {
+          targets[col] = c.target;
+          taken.add(c.key);
+          break;
+        }
       }
     }
   }
 
   // Pass 3: content sniffing — unmatched columns that are mostly times become
   // start/end (in left-to-right order), since time headers are often junk.
+  // A sniffed end column must actually read as ends (mostly at/after the start
+  // on the same row), and isn't needed when a duration column already gives
+  // the end — otherwise a "Call Time" column next to Start + Duration became
+  // the end time and every cue was flagged end-before-start.
+  const looksLikeEnds = (col: number): boolean => {
+    const startCol = targets.indexOf('startTime');
+    if (startCol === -1) return false;
+    let compared = 0;
+    let ok = 0;
+    for (const row of sheet.rows) {
+      const s = parseTimeOfDay(row[startCol] || '');
+      const e = parseTimeOfDay(row[col] || '');
+      if (!s || !e) continue;
+      compared++;
+      if (e >= s || crossesMidnight(s, e)) ok++;
+    }
+    return compared > 0 && ok / compared >= 0.8;
+  };
   if (!taken.has('startTime') || !taken.has('endTime')) {
     for (let col = 0; col < n; col++) {
       if (targets[col] !== 'skip' || !timeCol[col]) continue;
       if (!taken.has('startTime')) {
         targets[col] = 'startTime';
         taken.add('startTime');
-      } else if (!taken.has('endTime')) {
+      } else if (!taken.has('endTime') && !taken.has('duration')) {
+        if (!looksLikeEnds(col)) continue;
         targets[col] = 'endTime';
         taken.add('endTime');
       } else break;
@@ -337,6 +376,8 @@ export interface BuildResult {
 export interface BuildOptions {
   /** "HH:MM" the first cue starts at when the sheet has no start times. */
   defaultStart?: string;
+  /** Field ids that must not be reused for new fields (e.g. ones removed in step 1). */
+  reservedIds?: string[];
   /** Minutes for a cue whose end can't be worked out from the sheet. */
   defaultDurationMin?: number;
 }
@@ -372,7 +413,7 @@ export function buildCues(
   // Resolve new fields first so every row writes to stable ids. Two columns
   // given the same new-field name share one field instead of duplicating it,
   // and a name matching an existing field reuses that field.
-  const usedIds = new Set(existingFields.map((f) => f.id));
+  const usedIds = new Set([...existingFields.map((f) => f.id), ...(opts.reservedIds || [])]);
   const newFields: CustomField[] = [];
   const byLabel = new Map(existingFields.map((f) => [f.label.trim().toLowerCase(), f.id]));
   const colFieldId: (string | null)[] = targets.map((t, c) => {
@@ -420,7 +461,10 @@ export function buildCues(
         if (raw) {
           const id = colFieldId[c]!;
           // Two columns into one field (e.g. "Notes" + "Notes 2") are joined.
-          cue.fieldValues[id] = cue.fieldValues[id] ? `${cue.fieldValues[id]} · ${raw}` : raw;
+          // Own-property check: a field id like "constructor" would otherwise
+          // pick up Object.prototype's function and join it into the value.
+          const prev = Object.prototype.hasOwnProperty.call(cue.fieldValues, id) ? cue.fieldValues[id] : '';
+          cue.fieldValues[id] = prev ? `${prev} · ${raw}` : raw;
         }
       }
     });
@@ -498,8 +542,11 @@ export function parseDelimited(text: string, delim: string): string[][] {
 
 /** Parse pasted text: tab-separated (straight from Excel/Sheets), comma or semicolon CSV. */
 export function parsePastedText(text: string): SheetData | null {
-  const firstLine = text.replace(/\r/g, '').split('\n').find((l) => l.trim()) || '';
-  const count = (ch: string) => firstLine.split(ch).length - 1;
+  // Count delimiters over the first few lines, not just the first: a title row
+  // above the table ("Run of Show", "Smith Wedding, Dec 20") has none or the
+  // wrong ones, which picked comma for a semicolon file.
+  const head = text.replace(/\r/g, '').split('\n').filter((l) => l.trim()).slice(0, 10).join('\n');
+  const count = (ch: string) => head.split(ch).length - 1;
   const delim = text.includes('\t') ? '\t' : count(';') > count(',') ? ';' : ',';
   return gridToSheet(parseDelimited(text, delim));
 }
