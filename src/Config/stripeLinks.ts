@@ -27,7 +27,7 @@ export function buildCheckoutUrl(
   email?: string | null
 ): string | null {
   const base = PAYMENT_LINKS[key];
-  if (!base || !uid) return null;
+  if (!base || !uid || !PURCHASABLE.includes(key)) return null;
   const params = new URLSearchParams({ client_reference_id: uid });
   if (email) params.set("prefilled_email", email);
   return `${base}?${params.toString()}`;
@@ -38,6 +38,10 @@ export function paymentsEnabled(): boolean {
   return Object.values(PAYMENT_LINKS).every((url) => url.startsWith("https://"));
 }
 
+/** Plans that can be bought today. Team is not for sale yet. */
+export const PURCHASABLE: readonly PlanPriceKey[] = ["pro_monthly", "pro_annual"];
+
+/** A plan key from a URL (?plan=...) that may be checked out. */
 export function isPlanPriceKey(value: string | null | undefined): value is PlanPriceKey {
-  return !!value && Object.prototype.hasOwnProperty.call(PAYMENT_LINKS, value);
+  return !!value && (PURCHASABLE as readonly string[]).includes(value);
 }
