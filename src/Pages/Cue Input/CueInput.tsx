@@ -20,12 +20,20 @@ import { db, collection, addDoc, query, where, doc, updateDoc, deleteDoc, onSnap
 import { CueComment } from '../../Interfaces/Comment/CueComment';
 import { ProjectSnapshot, SnapshotCue } from '../../Interfaces/Snapshot/ProjectSnapshot';
 import {
-  DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
+  DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, Modifier,
 } from '@dnd-kit/core';
 import {
-  SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, useSortable, arrayMove,
+  SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
+import { DurationPicker } from './DurationPicker';
+import {
+  reflowAfterMove, rippleAfterEdit, removeAt, moveTo, shiftBy, retimedIds,
+  projectTimesPatch, projectRuntimeMinutes, formatDuration,
+} from './cueTiming';
 import { CSS } from '@dnd-kit/utilities';
+
+// Rows only move up and down while dragging.
+const lockToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 interface CueInputProps { projects: Project[]; }
 
@@ -154,25 +162,11 @@ function SortableFieldHeader({ field, onRemove, editable }: {
   );
 }
 
-// Auto-timing: after the cue at startIndex changes, shift every downstream cue
-// so each starts when the previous ends, preserving each cue's own duration.
-function cascadeFrom(cues: Cue[], startIndex: number): Cue[] {
-  const result = [...cues];
-  for (let i = Math.max(1, startIndex + 1); i < result.length; i++) {
-    const prev = result[i - 1];
-    const curr = result[i];
-    const duration = Math.max(0, new Date(curr.endTime).getTime() - new Date(curr.startTime).getTime());
-    const newStart = prev.endTime;
-    const newEnd = new Date(new Date(newStart).getTime() + duration).toISOString();
-    result[i] = { ...curr, startTime: newStart, endTime: newEnd };
-  }
-  return result;
-}
-
 function SortableCueRow({
-  cue, index, fields, isLast, dragEnabled, editable, onFieldBlur, onInputChange, onTimeChange, onDurationChange, onDelete, onOpenComments, commentCount,
+  cue, index, fields, isLast, dragEnabled, editable, previewStart, onFieldBlur, onInputChange, onTimeChange, onDurationChange, onDelete, onOpenComments, commentCount,
 }: {
   cue: Cue; index: number; fields: CustomField[]; isLast: boolean; dragEnabled: boolean; editable: boolean;
+  previewStart?: string; // where this cue would start if the row being dragged were dropped now
   onFieldBlur: (id: string) => void;
   onInputChange: (index: number, fieldId: string, value: string) => void;
   onTimeChange: (index: number, field: 'startTime' | 'endTime', timeStr: string) => void;
@@ -191,12 +185,15 @@ function SortableCueRow({
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
-      className={`ci-row${cue.isLive ? ' ci-row-live' : ''}`}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`ci-row${cue.isLive ? ' ci-row-live' : ''}${isDragging ? ' ci-row--dragging' : ''}`}
     >
       {/* Timeline spine — sticky left:0 */}
       <div className="ci-col-spine">
-        <span className="ci-spine-time">{dayjs(cue.startTime).format('h:mm')}</span>
+        <span
+          className={`ci-spine-time${previewStart && previewStart !== cue.startTime ? ' ci-spine-time--preview' : ''}`}
+          title={previewStart && previewStart !== cue.startTime ? `Will start at ${dayjs(previewStart).format('h:mm A')}` : undefined}
+        >{dayjs(previewStart ?? cue.startTime).format('h:mm')}</span>
         <div className="ci-spine-track">
           <div className={`ci-dot${cue.isLive ? ' ci-dot-live' : ''}`} />
           {!isLast && <div className="ci-spine-connector" />}
@@ -207,7 +204,8 @@ function SortableCueRow({
       <div className={`ci-col-title${cue.isLive ? ' ci-col-title-live' : ''}`}>
         <div
           className={`ci-drag${dragEnabled ? '' : ' ci-drag--locked'}`}
-          title={dragEnabled ? "Drag to reorder" : "Upgrade to Pro to reorder cues"}
+          title={dragEnabled ? "Drag to reorder — times update for the cues that move" : "Upgrade to Pro to reorder cues"}
+          aria-label={dragEnabled ? `Reorder cue ${cue.cueNumber}` : undefined}
           {...(dragEnabled ? { ...attributes, ...listeners } : {})}
         >⠿</div>
         <div className="ci-num">{cue.cueNumber}</div>
@@ -246,22 +244,13 @@ function SortableCueRow({
 
       {/* Duration */}
       <div className="ci-col-duration">
-        <input
-          key={`${cue.id}-dur-${durationMinutes}`}
-          className="ci-duration-input"
-          type="number"
-          min="0"
-          aria-label={`Cue ${cue.cueNumber} duration in minutes`}
-          defaultValue={durationMinutes}
-          readOnly={!editable}
-          onBlur={(e) => {
-            const m = parseInt(e.target.value, 10);
-            if (!isNaN(m) && m >= 0 && m !== durationMinutes) onDurationChange(index, m);
-            else e.target.value = String(durationMinutes);
-          }}
-          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+        <DurationPicker
+          minutes={durationMinutes}
+          startISO={cue.startTime}
+          ariaLabel={`Cue ${cue.cueNumber} duration`}
+          disabled={!editable}
+          onCommit={(m) => onDurationChange(index, m)}
         />
-        <span className="ci-duration-unit">min</span>
       </div>
 
       {/* Dynamic fields */}
@@ -334,7 +323,12 @@ function CueInput({ projects }: CueInputProps) {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const [addingCue, setAddingCue] = useState(false);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  // While a row is dragged: where each cue would start if it were dropped now.
+  const [dragPreview, setDragPreview] = useState<Map<string, string> | null>(null);
 
   // Cue IDs the local user is actively editing — protected from being clobbered
   // by incoming real-time updates from collaborators (see the cues listener).
@@ -417,6 +411,16 @@ function CueInput({ projects }: CueInputProps) {
     if (existing) clearTimeout(existing);
     timersRef.current.set(id, setTimeout(() => { timersRef.current.delete(id); flushCue(id); }, SAVE_DELAY_MS));
     refreshSaveStatus();
+  };
+
+  // Reorders and deletes write new times in one batch. A time edit still
+  // waiting in the save queue for one of those cues must carry the new times,
+  // or it would land afterwards and put the old ones back.
+  const overrideQueuedTimes = (c: Cue) => {
+    [patchesRef.current, failedRef.current].forEach((m) => {
+      const p = m.get(c.id);
+      if (p && ('startTime' in p || 'endTime' in p)) m.set(c.id, { ...p, startTime: c.startTime, endTime: c.endTime });
+    });
   };
 
   const flushAll = () => { Array.from(patchesRef.current.keys()).forEach((id) => { flushCue(id); }); };
@@ -685,7 +689,7 @@ function CueInput({ projects }: CueInputProps) {
       }));
       batch.update(doc(db, 'projects', projectId), {
         cueAmount: restored.length,
-        ...(restored.length > 0 && { startTime: new Date(restored[0].startTime) }),
+        ...(restored.length > 0 && showTimesFor(new Date(restored[0].startTime))),
       });
       await batch.commit();
       setShowHistory(false);
@@ -711,16 +715,67 @@ function CueInput({ projects }: CueInputProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [commentsCueId, showHistory, showFieldModal, deleteCueId]);
 
-  // Writes first-cue startTime and cue count back to the project doc so the homepage reflects changes
-  // The show's start time follows the first cue only when that cue's time is
-  // set on purpose (edit, first add, import) — not when cues are reordered or
-  // deleted, which used to quietly move the show's start.
+  // ── Show start / end (the project card on the home page) ────────────────
+  // The project doc's startTime, endTime and duration are what the home page
+  // card shows; every change to them goes through here so the three agree.
+  // A new start that passes the current end keeps the show's runtime.
+  const showTimesFor = (start: Date, end?: Date) => {
+    let nextEnd = end;
+    if (!nextEnd) {
+      const curStart = project?.startTime ? new Date(project.startTime) : start;
+      const curEnd = project?.endTime ? new Date(project.endTime) : new Date(start.getTime() + 60 * 60000);
+      const runtime = projectRuntimeMinutes(curStart, curEnd);
+      nextEnd = curEnd.getTime() > start.getTime() ? curEnd : new Date(start.getTime() + runtime * 60000);
+    }
+    return projectTimesPatch(start, nextEnd);
+  };
+
+  const writeShowTimes = (times: { startTime: Date; endTime: Date; duration: Date }) => {
+    if (!projectId) return;
+    setProject((prev) => (prev ? { ...prev, ...times } : prev));
+    updateDoc(doc(db, 'projects', projectId), times)
+      .catch((err) => reportError(err, 'Couldn’t save the show’s start and end time.'));
+  };
+
+  // Writes the cue count (and, when the first cue's start was set on purpose,
+  // the show's start) back to the project doc so the home page card matches.
+  // Reorders and deletes pass updateStart: false — they never move the show.
   const syncProjectMeta = (updatedCues: Cue[], { updateStart = true } = {}) => {
     if (!projectId) return;
+    const times = updateStart && updatedCues.length > 0 ? showTimesFor(new Date(updatedCues[0].startTime)) : null;
+    if (times) setProject((prev) => (prev ? { ...prev, ...times } : prev));
     updateDoc(doc(db, 'projects', projectId), {
       cueAmount: updatedCues.length,
-      ...(updateStart && updatedCues.length > 0 && { startTime: new Date(updatedCues[0].startTime) }),
+      ...(times || {}),
     }).catch(err => console.error('Error syncing project meta:', err));
+  };
+
+  // Moving the show's start slides every cue by the same amount, so the run
+  // of show keeps its shape (and the first cue still opens the show).
+  const handleShowStartChange = (timeStr: string) => {
+    if (!canEdit || !project || !timeStr) return;
+    const oldStart = new Date(project.startTime);
+    const newStart = new Date(fromTimeInput(timeStr, oldStart.toISOString()));
+    const delta = newStart.getTime() - oldStart.getTime();
+    if (!delta || isNaN(delta)) return;
+    writeShowTimes(showTimesFor(newStart));
+    if (cues.length === 0) return;
+    const shifted = cues.map((c) => shiftBy(c, delta));
+    setCues(shifted);
+    shifted.forEach((c) => queueCuePatch(c.id, { startTime: c.startTime, endTime: c.endTime }));
+  };
+
+  const handleShowEndChange = (timeStr: string) => {
+    if (!canEdit || !project || !timeStr) return;
+    const start = new Date(project.startTime);
+    // The first time on that clock after the start, so a show can run past midnight.
+    writeShowTimes(projectTimesPatch(start, new Date(fromTimeInput(timeStr, start.toISOString()))));
+  };
+
+  const matchEndToLastCue = () => {
+    if (!canEdit || !project || cues.length === 0) return;
+    const lastEnd = Math.max(...cues.map((c) => new Date(c.endTime).getTime()));
+    writeShowTimes(projectTimesPatch(new Date(project.startTime), new Date(lastEnd)));
   };
 
   const handleInputChange = (index: number, fieldId: string, value: string) => {
@@ -743,34 +798,23 @@ function CueInput({ projects }: CueInputProps) {
     queueCuePatch(cue.id, patch);
   };
 
-  // Applies new start/end times to one cue, then keeps the following cue(s)
-  // in step: with auto-timing every later cue shifts back-to-back; without it
-  // only the next cue's start follows this cue's end.
+  // Applies new start/end times to one cue, then keeps the later cues in
+  // step: with auto-timing they all slide by the same amount; without it they
+  // only move if they'd overlap. No other cue's length ever changes.
   const applyCueTimes = (index: number, startISO: string, endISO: string) => {
-    let updated = [...cues];
-    updated[index] = { ...updated[index], startTime: startISO, endTime: endISO };
-    const endMoved = endISO !== cues[index].endTime;
-
-    let downstream: Cue[] = [];
-    if (endMoved && autoTiming) {
-      updated = cascadeFrom(updated, index);
-      downstream = updated.slice(index + 1);
-    } else if (endMoved && index + 1 < updated.length) {
-      const next = updated[index + 1];
-      const nextDuration = new Date(next.endTime).getTime() - new Date(next.startTime).getTime();
-      const nextStart = updated[index].endTime;
-      // Keep the next cue's length if its start would otherwise pass its end.
-      const nextEnd = new Date(nextStart).getTime() >= new Date(next.endTime).getTime()
-        ? new Date(new Date(nextStart).getTime() + Math.max(0, nextDuration)).toISOString()
-        : next.endTime;
-      updated[index + 1] = { ...next, startTime: nextStart, endTime: nextEnd };
-      downstream = [updated[index + 1]];
-    }
-
+    const before = cues;
+    const edited = { ...before[index], startTime: startISO, endTime: endISO };
+    const updated = rippleAfterEdit(
+      before.map((c, i) => (i === index ? edited : c)), index, before[index].endTime, autoTiming ? 'shift' : 'push',
+    );
     setCues(updated);
-    queueCuePatch(updated[index].id, { startTime: startISO, endTime: endISO });
-    downstream.forEach((c) => queueCuePatch(c.id, { startTime: c.startTime, endTime: c.endTime }));
-    if (index === 0) syncProjectMeta(updated);
+    queueCuePatch(edited.id, { startTime: startISO, endTime: endISO });
+    retimedIds(before, updated).forEach((id) => {
+      if (id === edited.id) return;
+      const c = updated.find((u) => u.id === id)!;
+      queueCuePatch(id, { startTime: c.startTime, endTime: c.endTime });
+    });
+    if (index === 0 && startISO !== before[0].startTime) syncProjectMeta(updated);
   };
 
   const handleTimeChange = (index: number, field: 'startTime' | 'endTime', timeStr: string) => {
@@ -778,7 +822,6 @@ function CueInput({ projects }: CueInputProps) {
     const cue = cues[index];
     if (!cue) return;
     const start = new Date(cue.startTime).getTime();
-    const end = new Date(cue.endTime).getTime();
     if (field === 'startTime') {
       // Pick the day for this clock time that lands closest to where the cue
       // sits in the show (the previous cue's end, or its current start). Using
@@ -788,10 +831,10 @@ function CueInput({ projects }: CueInputProps) {
       const newStart = [sameDay.subtract(1, 'day'), sameDay, sameDay.add(1, 'day')]
         .map((d) => d.toDate())
         .reduce((best, d) => (Math.abs(d.getTime() - anchor) < Math.abs(best.getTime() - anchor) ? d : best));
-      // Moving the start past the end carries the end along (same length)
-      // instead of leaving a negative-length cue.
-      const newEnd = newStart.getTime() > end ? new Date(newStart.getTime() + Math.max(0, end - start)) : new Date(end);
-      applyCueTimes(index, newStart.toISOString(), newEnd.toISOString());
+      // A new start moves the cue and keeps its length; change the end or the
+      // duration to make it longer or shorter.
+      const moved = moveTo(cue, newStart.getTime());
+      applyCueTimes(index, moved.startTime, moved.endTime);
     } else {
       // An end time is always the first occurrence of that clock time at or
       // after the start — so 11:30 PM → 12:15 AM runs past midnight correctly.
@@ -817,20 +860,43 @@ function CueInput({ projects }: CueInputProps) {
     return list.map((c, i) => ({ ...c, cueNumber: i + 1, isLive: hasLive ? c.isLive : i === fallbackLive }));
   };
 
+  // Retimes the rows a drop would move (see reflowAfterMove): the dragged cue
+  // and the cues it passes swap slots, each keeping its own length.
+  const reorderedTimes = (activeId: string, overId: string): Cue[] | null => {
+    const oldIndex = cues.findIndex((c) => c.id === activeId);
+    const newIndex = cues.findIndex((c) => c.id === overId);
+    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return null;
+    return reflowAfterMove(cues, arrayMove(cues, oldIndex, newIndex));
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
+    const { active, over } = event;
+    const next = over ? reorderedTimes(String(active.id), String(over.id)) : null;
+    setDragPreview(next ? new Map(next.map((c) => [c.id, c.startTime])) : null);
+  };
+
   const handleDragEnd = async (event: DragEndEvent) => {
+    setDragPreview(null);
     if (!canEdit) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const oldIndex = cues.findIndex((c) => c.id === active.id);
-    const newIndex = cues.findIndex((c) => c.id === over.id);
+    const moved = reorderedTimes(String(active.id), String(over.id));
+    if (!moved) return;
     const previous = cues;
-    const reordered = renumber(arrayMove(cues, oldIndex, newIndex));
+    const reordered = renumber(moved);
+    const retimed = retimedIds(previous, reordered);
     setCues(reordered);
+    reordered.forEach((c) => { if (retimed.has(c.id)) overrideQueuedTimes(c); });
     try {
       const batch = writeBatch(db);
-      reordered.forEach((c, i) => {
-        if (c.cueNumber !== previous.find((p) => p.id === c.id)?.cueNumber || c.isLive !== previous.find((p) => p.id === c.id)?.isLive || i === 0) {
-          batch.update(doc(db, 'cues', c.id), { cueNumber: c.cueNumber, isLive: c.isLive });
+      reordered.forEach((c) => {
+        const before = previous.find((p) => p.id === c.id);
+        const timesChanged = retimed.has(c.id);
+        if (timesChanged || c.cueNumber !== before?.cueNumber || c.isLive !== before?.isLive) {
+          batch.update(doc(db, 'cues', c.id), {
+            cueNumber: c.cueNumber, isLive: c.isLive,
+            ...(timesChanged && { startTime: c.startTime, endTime: c.endTime }),
+          });
         }
       });
       await batch.commit();
@@ -934,7 +1000,10 @@ function CueInput({ projects }: CueInputProps) {
     patchesRef.current.delete(id);
     failedRef.current.delete(id);
     const previous = cues;
-    const remaining = renumber(cues.filter((c) => c.id !== id), wasLive ? removedIndex : -1);
+    // With auto-timing the cues after it move up to close the gap.
+    const remaining = renumber(removeAt(cues, removedIndex, autoTiming), wasLive ? removedIndex : -1);
+    const retimed = retimedIds(previous, remaining);
+    remaining.forEach((c) => { if (retimed.has(c.id)) overrideQueuedTimes(c); });
     setCues(remaining);
     setDeleteCueId(null);
     try {
@@ -942,8 +1011,12 @@ function CueInput({ projects }: CueInputProps) {
       batch.delete(doc(db, 'cues', id));
       remaining.forEach((c) => {
         const before = previous.find((p) => p.id === c.id);
-        if (before && (before.cueNumber !== c.cueNumber || before.isLive !== c.isLive)) {
-          batch.update(doc(db, 'cues', c.id), { cueNumber: c.cueNumber, isLive: c.isLive });
+        const timesChanged = retimed.has(c.id);
+        if (before && (timesChanged || before.cueNumber !== c.cueNumber || before.isLive !== c.isLive)) {
+          batch.update(doc(db, 'cues', c.id), {
+            cueNumber: c.cueNumber, isLive: c.isLive,
+            ...(timesChanged && { startTime: c.startTime, endTime: c.endTime }),
+          });
         }
       });
       await batch.commit();
@@ -1008,6 +1081,16 @@ function CueInput({ projects }: CueInputProps) {
 
   if (loading) return <LoadingScreen />;
 
+  // Show schedule strip: the project's start/end (what the home page card
+  // shows) next to where the cues actually begin and end.
+  const showTimes = project?.startTime && project?.endTime
+    ? projectTimesPatch(new Date(project.startTime), new Date(project.endTime)) : null;
+  const cueSpan = cues.length > 0 ? {
+    start: new Date(Math.min(...cues.map((c) => new Date(c.startTime).getTime()))),
+    end: new Date(Math.max(...cues.map((c) => new Date(c.endTime).getTime()))),
+  } : null;
+  const overrunMin = showTimes && cueSpan ? Math.round((cueSpan.end.getTime() - showTimes.endTime.getTime()) / 60000) : 0;
+
   return (
     <div className="ci-shell">
 
@@ -1036,7 +1119,7 @@ function CueInput({ projects }: CueInputProps) {
           <button
             className={`ci-btn-ghost${autoTiming ? ' ci-btn-ghost--on' : ''}`}
             onClick={toggleAutoTiming}
-            title="When on, changing a cue's end time shifts all later cues to stay back-to-back"
+            title="On: changing a cue's time or duration slides every later cue by the same amount, and deleting a cue closes its gap. Off: later cues only move if they'd overlap."
           ><IconRefresh size={15} /> Auto-time: {autoTiming ? 'On' : 'Off'}</button>
           <button className="ci-btn-ghost" onClick={() => window.print()}><IconPrinter size={15} /> Print / PDF</button>
           <button className="ci-btn-ghost" onClick={() => project && exportCuesToCsv(project.title, cues, fields)}><IconDownload size={15} /> CSV</button>
@@ -1044,6 +1127,50 @@ function CueInput({ projects }: CueInputProps) {
           <button className="ci-btn-live" onClick={() => navigate(`/AdminPage/${projectId}`)}><IconBroadcast size={15} /> Go Live</button>
         </div>
       </header>
+
+      {showTimes && (
+        <div className="ci-schedule" aria-label="Show schedule">
+          <label className="ci-sched-field" title="Changing the show's start moves every cue by the same amount">
+            <span className="ci-sched-label">Show start</span>
+            <TimeField
+              ariaLabel="Show start time"
+              value={toTimeInput(showTimes.startTime.toISOString())}
+              onCommit={handleShowStartChange}
+              disabled={!canEdit}
+            />
+          </label>
+          <span className="ci-sched-arrow" aria-hidden="true">→</span>
+          <label className="ci-sched-field">
+            <span className="ci-sched-label">Show end</span>
+            <TimeField
+              ariaLabel="Show end time"
+              value={toTimeInput(showTimes.endTime.toISOString())}
+              onCommit={handleShowEndChange}
+              disabled={!canEdit}
+            />
+          </label>
+          <span className="ci-sched-meta">
+            {formatDuration((showTimes.endTime.getTime() - showTimes.startTime.getTime()) / 60000)} show
+          </span>
+          {cueSpan && (
+            <span className="ci-sched-meta">
+              Cues {dayjs(cueSpan.start).format('h:mm A')} – {dayjs(cueSpan.end).format('h:mm A')}
+            </span>
+          )}
+          {cueSpan && overrunMin !== 0 && (
+            <span className={`ci-sched-flag ci-sched-flag--${overrunMin > 0 ? 'over' : 'under'}`}>
+              {overrunMin > 0
+                ? `Cues run ${formatDuration(overrunMin)} past the show end`
+                : `Cues finish ${formatDuration(-overrunMin)} before the show end`}
+              {canEdit && (
+                <button className="ci-sched-fix" onClick={matchEndToLastCue}>
+                  Set end to {dayjs(cueSpan.end).format('h:mm A')}
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      )}
 
       {saveError && (
         <div className="ci-error-banner" role="alert">
@@ -1083,7 +1210,14 @@ function CueInput({ projects }: CueInputProps) {
           </div>
 
           {/* Cue rows */}
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[lockToVerticalAxis]}
+            onDragOver={handleDragOver}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setDragPreview(null)}
+          >
             <SortableContext items={cues.map(c => c.id)} strategy={verticalListSortingStrategy}>
               {cues.map((cue, index) => (
                 <SortableCueRow
@@ -1094,6 +1228,7 @@ function CueInput({ projects }: CueInputProps) {
                   isLast={index === cues.length - 1}
                   dragEnabled={canDragReorder() && canEdit}
                   editable={canEdit}
+                  previewStart={dragPreview?.get(cue.id)}
                   onFieldBlur={flushCue}
                   onInputChange={handleInputChange}
                   onTimeChange={handleTimeChange}
