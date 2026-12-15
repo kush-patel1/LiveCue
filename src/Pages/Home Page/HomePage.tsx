@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../../Hooks/usePageTitle';
 import { LoadingScreen } from '../../Components/LoadingScreen/LoadingScreen';
 import './HomePage.css';
+import { projectCalendarDate } from '../../utils/projectDate';
 import logo from '../../Assets/Logo/LIVECUE-Logo.png';
 import { Project } from '../../Interfaces/Project/Project';
 import { db, collection, addDoc, getDocs, query, where, auth, doc, deleteDoc, onSnapshot, updateDoc } from '../../Backend/firebase';
@@ -298,7 +299,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
             firebaseID: d.id,
             projectID: data.projectID,
             title: data.title,
-            date: data.date.toDate(),
+            date: projectCalendarDate(data.date.toDate()),
             startTime: data.startTime.toDate(),
             endTime: data.endTime.toDate(),
             duration: data.duration.toDate(),

@@ -46,16 +46,9 @@ function getCopy(feature: UpgradeFeature, currentPlan: Plan): FeatureCopy {
         upgradeTo: "pro",
       };
     case "aiImport":
-      if (currentPlan === "pro") {
-        return {
-          title: "AI import limit reached",
-          body: "You've used all 10 AI imports for this month. Upgrade to Team for 50 imports per month.",
-          upgradeTo: "team",
-        };
-      }
       return {
-        title: "AI import limit reached",
-        body: "You've used all your AI imports for this month. Upgrade to Pro for 10 per month.",
+        title: "Spreadsheet import is a Pro feature",
+        body: "Upgrade to Pro to import a whole cue sheet from Excel, CSV, or Google Sheets in one step instead of typing every cue.",
         upgradeTo: "pro",
       };
     case "seats":
