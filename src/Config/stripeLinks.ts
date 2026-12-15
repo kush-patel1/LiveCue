@@ -37,3 +37,7 @@ export function buildCheckoutUrl(
 export function paymentsEnabled(): boolean {
   return Object.values(PAYMENT_LINKS).every((url) => url.startsWith("https://"));
 }
+
+export function isPlanPriceKey(value: string | null | undefined): value is PlanPriceKey {
+  return !!value && Object.prototype.hasOwnProperty.call(PAYMENT_LINKS, value);
+}

@@ -9,6 +9,7 @@ import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/aut
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { applyGrantIfExists, sendVerificationIfPending } from "../../Services/PlanService/grantCheck";
 import { claimMyInvite } from "../../Services/TeamService/teamService";
+import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
 import { User as FirebaseUser } from "firebase/auth";
 import { User } from "../../Interfaces/User/User";
 import { safeRedirect } from "../../utils/safeRedirect";
@@ -83,7 +84,12 @@ function Login({ setUser }: LoginPageProps): React.JSX.Element {
       const appUser = mapFirebaseUserToAppUser(credential.user);
       sessionStorage.setItem("CURRENT_USER", JSON.stringify(appUser));
       setUser(appUser);
-      navigate(safeRedirect(searchParams.get("redirect")));
+      // Came from a "Buy" button: go straight on to Stripe checkout.
+      const next = await continueToCheckout(
+        searchParams.get("plan"), credential.user.uid, credential.user.email ?? email,
+        safeRedirect(searchParams.get("redirect")),
+      );
+      if (next) navigate(next);
     } catch (error: any) {
       setLoading(false);
       const code = error.code;
