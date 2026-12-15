@@ -4,7 +4,9 @@
     "build": "tsc",
     "build:watch": "tsc --watch",
     "serve": "npm run build && firebase emulators:start --only functions",
-    "deploy": "firebase deploy --only functions"
+    "deploy": "firebase deploy --only functions",
+    "test:billing": "npm run build && cd .. && firebase emulators:exec --only firestore --project demo-livecue \"cd functions && node --test --test-concurrency=1 test/billing.test.js\"",
+    "test:e2e": "bash test/run-e2e.sh"
   },
   "engines": {
     "node": "22"

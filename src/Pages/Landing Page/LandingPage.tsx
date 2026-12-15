@@ -192,8 +192,8 @@ function LandingPage() {
           Plan, share, and run your program — all from one place.
         </p>
         <div className="lp-hero-actions">
-          <button className="btn-primary-lp" onClick={() => navigate("/signup")}>
-            Start for Free
+          <button className="btn-primary-lp" onClick={() => scrollTo("pricing")}>
+            See Plans
           </button>
           <button className="btn-ghost-lp" onClick={() => navigate("/demo")}>
             Try Demo →
@@ -287,24 +287,24 @@ function LandingPage() {
       <section className="lp-section lp-section--alt" id="pricing">
         <div className="lp-section-header">
           <p className="lp-eyebrow">Simple pricing</p>
-          <h2 className="lp-heading">Start free.<br />Scale as you grow.</h2>
+          <h2 className="lp-heading">Try it first.<br />Go Pro when you're ready.</h2>
           <p className="lp-body">No setup fees. No contracts. Cancel anytime.</p>
         </div>
         <div className="lp-pricing-cards">
 
           <div className="lp-price-card glass-card">
-            <div className="lp-price-plan">Free</div>
+            <div className="lp-price-plan">Demo</div>
             <div className="lp-price-amount">$0</div>
-            <div className="lp-price-period">forever</div>
+            <div className="lp-price-period">no account needed</div>
             <div className="lp-price-divider" />
             <ul className="lp-price-features">
-              <li>1 project</li>
-              <li>Up to 5 cues</li>
-              <li>Shareable live view</li>
-              <li>Basic cue fields</li>
+              <li>A sample show, ready to run</li>
+              <li>Edit cues and custom fields</li>
+              <li>Run the live admin view</li>
+              <li>See the shareable live sheet</li>
             </ul>
-            <button className="btn-price btn-price-outline" onClick={() => navigate("/signup")}>
-              Get Started
+            <button className="btn-price btn-price-outline" onClick={() => navigate("/demo")}>
+              Try the Demo
             </button>
           </div>
 
@@ -386,8 +386,8 @@ function LandingPage() {
           <p className="lp-eyebrow">Ready when you are</p>
           <h2 className="lp-cta-title">Run a tighter show.<br />Starting today.</h2>
           <div className="lp-cta-actions">
-            <button className="btn-primary-lp" onClick={() => navigate("/signup")}>
-              Create Free Account
+            <button className="btn-primary-lp" onClick={() => navigate("/pricing")}>
+              Get LiveCue Pro
             </button>
             <button className="btn-ghost-lp" onClick={() => navigate("/contact")}>
               Talk to Us →

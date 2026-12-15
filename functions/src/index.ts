@@ -1,7 +1,12 @@
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
+import { FieldValue } from "firebase-admin/firestore";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Stripe = require("stripe");
+import {
+  BillingDeps, BillingError, cleanUpDeletedAccount, defaultAuthUserExists,
+  handleStripeEvent, reconcileBilling, syncForSignedInUser,
+} from "./billing";
 type StripeClient = ReturnType<typeof Stripe>;
 
 admin.initializeApp();
@@ -22,26 +27,14 @@ export { enforceProjectLimit, enforceCueLimit } from "./planLimits";
 function getStripe(): StripeClient {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) throw new Error("STRIPE_SECRET_KEY not set");
+  // Emulator only: point the client at a local fake Stripe for end-to-end
+  // tests (functions/test). Ignored in production.
+  const host = process.env.FUNCTIONS_EMULATOR === "true" ? process.env.STRIPE_API_HOST : undefined;
+  if (host) {
+    const [hostname, port] = host.split(":");
+    return new Stripe(key, { apiVersion: "2026-05-27.dahlia", host: hostname, port: Number(port), protocol: "http" });
+  }
   return new Stripe(key, { apiVersion: "2026-05-27.dahlia" });
-}
-
-// ---------------------------------------------------------------------------
-// Price → plan mapping.
-// Fill these in after creating products in the Stripe dashboard (test mode
-// first — swap for live IDs at launch).
-//   Pro monthly  $14/mo   |  Pro yearly  $120/yr
-//   Team monthly $39/mo   |  Team yearly $349/yr
-// ---------------------------------------------------------------------------
-const PRO_PRICE_IDS:  string[] = ["price_1Tor2ARtA2YJiCC59S2Og0jg", "price_1Tor2ARtA2YJiCC5YscCP21B"]; // LIVE: monthly, yearly
-const TEAM_PRICE_IDS: string[] = ["price_1Tor27RtA2YJiCC5wgRSZeYR", "price_1Tor27RtA2YJiCC5Bu54fG86"]; // LIVE: monthly, yearly
-
-function resolvePlanFromPriceId(priceId: string): "pro" | "team" | null {
-  if (TEAM_PRICE_IDS.includes(priceId)) return "team";
-  if (PRO_PRICE_IDS.includes(priceId))  return "pro";
-  // Unknown price ID — do NOT grant a paid tier off an unrecognized price.
-  // Returning null makes the caller skip the plan write and log it instead.
-  console.error(`resolvePlanFromPriceId: unrecognized price ${priceId} — no plan granted`);
-  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -87,12 +80,13 @@ export const adminClearMyBilling = functions.https.onCall(async (_data, context)
   }
   await db.collection("users").doc(context.auth.uid).set({
     plan: "free",
-    planOverride: admin.firestore.FieldValue.delete(),
+    planOverride: FieldValue.delete(),
     planExpiry: null,
     billingInterval: null,
     subscriptionStatus: null,
     cancelAtPeriodEnd: false,
-    stripeCustomerId: admin.firestore.FieldValue.delete(),
+    stripeCustomerId: FieldValue.delete(),
+    stripeCustomerIds: FieldValue.delete(),
     stripeSubscriptionId: null,
   }, { merge: true });
   return { cleared: true };
@@ -125,24 +119,35 @@ export const createPortalSession = functions
     const stripe  = getStripe();
     const session = await stripe.billingPortal.sessions.create({
       customer:   customerId,
-      return_url: "https://live-cue.com/#/settings",
+      return_url: "https://live-cue.com/#/settings?billing=updated",
     });
 
     return { url: session.url as string };
   });
 
 // ---------------------------------------------------------------------------
-// stripeWebhook
-// Stripe calls this HTTPS endpoint after payment events.
-// Register the URL in Stripe Dashboard → Webhooks. Enable:
-//   checkout.session.completed
-//   customer.subscription.updated
-//   customer.subscription.deleted
-//
-// Architecture note: we use Stripe Payment Links (not Checkout Sessions API)
-// so createCheckoutSession is gone. Payment Links pass ?client_reference_id=UID
-// in the URL — append it on the frontend when building the link.
+// Billing. All plan decisions live in billing.ts: every path below finds the
+// user, re-reads their subscriptions from Stripe and writes the result, so
+// they are idempotent and do not depend on the order webhooks arrive in.
 // ---------------------------------------------------------------------------
+function billingDeps(): BillingDeps {
+  return { db, stripe: getStripe(), authUserExists: defaultAuthUserExists };
+}
+
+function toHttpsError(e: unknown): functions.https.HttpsError {
+  if (e instanceof BillingError) return new functions.https.HttpsError(e.code, e.message);
+  console.error("billing error", e);
+  return new functions.https.HttpsError("internal", "Could not check your subscription. Please try again.");
+}
+
+// stripeWebhook — register in Stripe Dashboard → Developers → Webhooks.
+// Required:    checkout.session.completed, customer.subscription.created,
+//              customer.subscription.updated, customer.subscription.deleted
+// Recommended: invoice.paid, invoice.payment_failed,
+//              customer.subscription.paused, customer.subscription.resumed
+// Checkout completion alone is enough to grant the plan; the others keep it
+// current. Payment Links must carry ?client_reference_id=<firebaseUID>
+// (buildCheckoutUrl in src/Config/stripeLinks.ts does this).
 export const stripeWebhook = functions
   .runWith({ secrets: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"] })
   .https.onRequest(async (req, res) => {
@@ -168,154 +173,69 @@ export const stripeWebhook = functions
       return;
     }
 
-    switch (event.type) {
-
-      // Fires when a Payment Link checkout completes.
-      // We save Stripe IDs here so the portal and subscription events can
-      // find this user. Plan tier is set by customer.subscription.updated
-      // which Stripe always fires immediately after.
-      case "checkout.session.completed": {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const session = event.data.object as any;
-
-        // Payment Link must include ?client_reference_id=<firebaseUID> — this
-        // is the only UID source. No email fallback: it's unreliable and
-        // requires an extra Firestore index.
-        const uid: string | null = session.client_reference_id ?? null;
-        console.log(`checkout.session.completed: uid=${uid} customer=${session.customer} sub=${session.subscription}`);
-        if (!uid) break;
-
-        const update: Record<string, string> = {};
-        if (session.customer)    update.stripeCustomerId     = session.customer;
-        if (session.subscription) update.stripeSubscriptionId = session.subscription;
-
-        if (Object.keys(update).length) {
-          await db.collection("users").doc(uid).set(update, { merge: true });
-        }
-        break;
-      }
-
-      // Fires when a subscription is created, renewed, upgraded, downgraded,
-      // set to cancel, or moves to past_due/unpaid. The full subscription
-      // object is in the payload — no outbound API call needed.
-      case "customer.subscription.created":
-      case "customer.subscription.updated": {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const sub  = event.data.object as any;
-        const uid  = await resolveUidFromSub(sub);
-        console.log(`${event.type}: sub=${sub.id} status=${sub.status} uid=${uid ?? "NOT FOUND"}`);
-        if (!uid) break;
-        await syncSubscriptionToUser(uid, sub);
-        break;
-      }
-
-      case "customer.subscription.deleted": {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const sub = event.data.object as any;
-        const uid = await resolveUidFromSub(sub);
-        if (uid) await downgradeToFree(uid);
-        break;
-      }
+    try {
+      const result = await handleStripeEvent({ db, stripe, authUserExists: defaultAuthUserExists }, event);
+      console.log(`stripeWebhook ${event.id} ${event.type}: handled=${result.handled} uid=${result.uid ?? "-"} ${result.sync?.status ?? result.reason ?? ""}`);
+      res.json({ received: true });
+    } catch (err) {
+      // A 500 makes Stripe retry with backoff for up to 3 days.
+      console.error(`stripeWebhook ${event.id} ${event.type} failed`, err);
+      res.status(500).send("Processing failed");
     }
-
-    res.json({ received: true });
   });
 
-// ---------------------------------------------------------------------------
-// Subscription → user doc sync.
-//
-// Status handling:
-//   active / trialing → full access; plan + expiry + interval written
-//   past_due          → GRACE PERIOD: keep the plan (Stripe retries the card
-//                       for ~2 weeks); subscriptionStatus lets the UI warn
-//   unpaid / canceled / incomplete_expired → downgrade to free
-//
-// Plan changes (upgrade Pro→Team, downgrade Team→Pro, monthly↔yearly) all
-// arrive as customer.subscription.updated with the new price ID, so this one
-// function covers them: the plan is always derived from the current price.
-// ---------------------------------------------------------------------------
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function syncSubscriptionToUser(uid: string, sub: any): Promise<void> {
-  if (["unpaid", "canceled", "incomplete_expired"].includes(sub.status)) {
-    await downgradeToFree(uid);
-    return;
-  }
-  if (!["active", "trialing", "past_due"].includes(sub.status)) return; // ignore incomplete
-
-  const item       = sub.items?.data?.[0];
-  const priceId    = item?.price?.id ?? "";
-  const plan       = resolvePlanFromPriceId(priceId);
-  // Unrecognized price → don't touch the user's plan (already logged in the
-  // resolver). Bail before writing anything.
-  if (!plan) return;
-  // "month" | "year" from the price itself — tells us which billing cycle
-  const interval   = item?.price?.recurring?.interval === "year" ? "yearly" : "monthly";
-  // current_period_end moved from the sub to the item in newer API versions
-  const periodEnd  = item?.current_period_end ?? sub.current_period_end;
-  const planExpiry = periodEnd ? new Date(periodEnd * 1000).toISOString() : null;
-
-  const update = {
-    plan,
-    planExpiry,
-    billingInterval:      interval,
-    subscriptionStatus:   sub.status,                    // "active" | "trialing" | "past_due"
-    cancelAtPeriodEnd:    sub.cancel_at_period_end ?? false, // user canceled; access until expiry
-    stripeSubscriptionId: sub.id,
-  };
-
-  // Idempotency: skip the write if nothing changed
-  const userRef  = db.collection("users").doc(uid);
-  const existing = (await userRef.get()).data() ?? {};
-  const dirty = Object.entries(update).some(
-    ([k, v]) => (existing as Record<string, unknown>)[k] !== v
-  );
-  console.log(`syncSubscriptionToUser: uid=${uid} plan=${plan} interval=${interval} status=${sub.status} dirty=${dirty}`);
-  if (dirty) await userRef.set(update, { merge: true });
-
-  if (plan === "team") await ensureTeamDoc(uid);
-}
-
-async function downgradeToFree(uid: string): Promise<void> {
-  await db.collection("users").doc(uid).set({
-    plan: "free",
-    planExpiry: null,
-    billingInterval: null,
-    subscriptionStatus: null,
-    cancelAtPeriodEnd: false,
-    stripeSubscriptionId: null,
-  }, { merge: true });
-
-  // If this user owned a team, tearing down their subscription must revoke
-  // every member's access too — otherwise members keep team access for free.
-  await dismantleTeamOwnedBy(uid);
-}
-
-// When an owner loses the team plan, remove the team and strip teamId from the
-// owner and all members so usePlan resolves everyone back to free.
-async function dismantleTeamOwnedBy(ownerUid: string): Promise<void> {
-  const teamsSnap = await db.collection("teams").where("ownerId", "==", ownerUid).get();
-  if (teamsSnap.empty) return;
-
-  for (const teamDoc of teamsSnap.docs) {
-    const data = teamDoc.data();
-    const memberIds: string[] = data.memberIds ?? [];
-    const batch = db.batch();
-    for (const memberUid of memberIds) {
-      batch.set(
-        db.collection("users").doc(memberUid),
-        { teamId: admin.firestore.FieldValue.delete() },
-        { merge: true }
-      );
+// syncMyPlan — the app calls this on return from checkout (with the session
+// id from the success URL) and from Settings, so a user never waits on, or is
+// stranded by, a webhook.
+export const syncMyPlan = functions
+  .runWith({ secrets: ["STRIPE_SECRET_KEY"] })
+  .https.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "Must be logged in");
+    const sessionId = typeof data?.sessionId === "string" ? data.sessionId.trim() : null;
+    try {
+      const r = await syncForSignedInUser(billingDeps(), context.auth.uid, sessionId || null);
+      return { plan: r.after.plan, status: r.after.subscriptionStatus, result: r.status };
+    } catch (e) {
+      throw toHttpsError(e);
     }
-    batch.set(
-      db.collection("users").doc(ownerUid),
-      { teamId: admin.firestore.FieldValue.delete() },
-      { merge: true }
-    );
-    batch.delete(teamDoc.ref);
-    await batch.commit();
-  }
-}
+  });
+
+// reconcileBilling — safety net. Every 6 hours, rebuild the plan of every
+// known Stripe customer, plus anyone who completed checkout in the last week.
+// Catches missed webhooks in both directions (stranded payers and people who
+// kept Pro after cancelling).
+export const reconcileBillingScheduled = functions
+  .runWith({ secrets: ["STRIPE_SECRET_KEY"], timeoutSeconds: 540 })
+  .pubsub.schedule("every 6 hours")
+  .onRun(async () => {
+    const report = await reconcileBilling(billingDeps(), { sessionDays: 7 });
+    const level = report.changed.length || report.errors.length || report.duplicates.length ? "warn" : "log";
+    console[level]("reconcileBilling", JSON.stringify(report));
+  });
+
+// adminReconcileBilling — run the same reconcile on demand, e.g. after an
+// outage. Defaults to a dry run that only reports what would change:
+//   httpsCallable(getFunctions(), "adminReconcileBilling")({ days: 45, dryRun: true })
+export const adminReconcileBilling = functions
+  .runWith({ secrets: ["STRIPE_SECRET_KEY"], timeoutSeconds: 540 })
+  .https.onCall(async (data, context) => {
+    const email = (context.auth?.token.email ?? "").toLowerCase();
+    if (!context.auth || context.auth.token.email_verified !== true || !ADMIN_EMAILS.includes(email)) {
+      throw new functions.https.HttpsError("permission-denied", "Admins only");
+    }
+    const days = Math.min(Math.max(Number(data?.days) || 7, 1), 90);
+    return reconcileBilling(billingDeps(), { sessionDays: days, dryRun: data?.dryRun !== false });
+  });
+
+// onAccountDeleted — however an account is deleted (Settings, Firebase
+// console), cancel its Stripe subscriptions so nobody is billed for an
+// account that no longer exists, then remove its user doc and team links.
+export const onAccountDeleted = functions
+  .runWith({ secrets: ["STRIPE_SECRET_KEY"] })
+  .auth.user().onDelete(async (user) => {
+    const r = await cleanUpDeletedAccount(billingDeps(), user.uid);
+    console.log(`onAccountDeleted uid=${user.uid} cancelled=${r.cancelled.join(",") || "-"} failed=${r.failed.join(",") || "-"}`);
+  });
 
 // ---------------------------------------------------------------------------
 // Team management — invite / accept / remove
@@ -395,6 +315,15 @@ function requireVerifiedEmail(token: { email_verified?: boolean }): void {
   }
 }
 
+// Fields that take a member off a team doc. Use with update(): set+merge would
+// store "memberInfo.<uid>" as a literal field name instead of a path.
+function leaveTeamFields(uid: string): Record<string, unknown> {
+  return {
+    memberIds: FieldValue.arrayRemove(uid),
+    [`memberInfo.${uid}`]: FieldValue.delete(),
+  };
+}
+
 // Shared join logic — adds the authed user to a team by their token email.
 async function joinTeam(teamId: string, uid: string, email: string, displayName: string): Promise<void> {
   const teamRef  = db.collection("teams").doc(teamId);
@@ -422,19 +351,17 @@ async function joinTeam(teamId: string, uid: string, email: string, displayName:
   const priorTeamId: string = userSnap.data()?.teamId ?? "";
   const batch = db.batch();
   if (priorTeamId && priorTeamId !== teamId) {
-    batch.set(db.collection("teams").doc(priorTeamId), {
-      memberIds: admin.firestore.FieldValue.arrayRemove(uid),
-      [`memberInfo.${uid}`]: admin.firestore.FieldValue.delete(),
-    }, { merge: true });
+    const priorRef = db.collection("teams").doc(priorTeamId);
+    if ((await priorRef.get()).exists) batch.update(priorRef, leaveTeamFields(uid));
   }
 
   batch.set(teamRef, {
     pendingInvites: pendingInvites.filter((e) => e !== email),
-    memberIds:      admin.firestore.FieldValue.arrayUnion(uid),
+    memberIds:      FieldValue.arrayUnion(uid),
     // Parallel display map so the owner sees who joined (memberIds stays a
     // plain string[] so the Firestore rules' hasAny() check keeps working).
     // New members start as "editor"; the owner can change this in Settings.
-    [`memberInfo.${uid}`]: { email, displayName: displayName || email, role: "editor" },
+    memberInfo: { [uid]: { email, displayName: displayName || email, role: "editor" } },
   }, { merge: true });
   batch.set(db.collection("users").doc(uid), { teamId }, { merge: true });
   await batch.commit();
@@ -500,7 +427,8 @@ export const setMemberRole = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("not-found", "That person is not a member of your team");
   }
 
-  await teamRef.set({ [`memberInfo.${targetUid}.role`]: role }, { merge: true });
+  // update(), not set+merge: only update() reads the dots as a field path.
+  await teamRef.update({ [`memberInfo.${targetUid}.role`]: role });
   return { success: true };
 });
 
@@ -524,11 +452,8 @@ export const leaveTeam = functions.https.onCall(async (_data, context) => {
   }
 
   const batch = db.batch();
-  batch.set(teamRef, {
-    memberIds: admin.firestore.FieldValue.arrayRemove(uid),
-    [`memberInfo.${uid}`]: admin.firestore.FieldValue.delete(),
-  }, { merge: true });
-  batch.set(db.collection("users").doc(uid), { teamId: admin.firestore.FieldValue.delete() }, { merge: true });
+  if (teamSnap.exists) batch.update(teamRef, leaveTeamFields(uid));
+  batch.set(db.collection("users").doc(uid), { teamId: FieldValue.delete() }, { merge: true });
   await batch.commit();
   return { success: true };
 });
@@ -565,13 +490,10 @@ export const removeTeamMember = functions.https.onCall(async (data, context) => 
   const batch = db.batch();
 
   if (targetUid && memberIds.includes(targetUid)) {
-    batch.set(teamRef, {
-      memberIds: memberIds.filter((id) => id !== targetUid),
-      [`memberInfo.${targetUid}`]: admin.firestore.FieldValue.delete(),
-    }, { merge: true });
+    batch.update(teamRef, leaveTeamFields(targetUid));
     batch.set(
       db.collection("users").doc(targetUid),
-      { teamId: admin.firestore.FieldValue.delete() },
+      { teamId: FieldValue.delete() },
       { merge: true }
     );
   } else if (targetEmail && pendingInvites.includes(targetEmail)) {
@@ -584,48 +506,3 @@ export const removeTeamMember = functions.https.onCall(async (data, context) => 
   return { success: true };
 });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-async function resolveUidFromSub(sub: any): Promise<string | null> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (sub.metadata?.firebaseUID) return sub.metadata.firebaseUID as string;
-  const snap = await db.collection("users").where("stripeSubscriptionId", "==", sub.id).limit(1).get();
-  return snap.empty ? null : snap.docs[0].id;
-}
-
-const TEAM_SEATS = 5;
-
-async function ensureTeamDoc(ownerUid: string): Promise<void> {
-  const userRef  = db.collection("users").doc(ownerUid);
-  const userSnap = await userRef.get();
-  const userData = userSnap.data() ?? {};
-  const existingTeamId: string = userData.teamId ?? "";
-
-  const ownerInfo = {
-    email: (userData.email ?? "").toLowerCase(),
-    displayName: [userData.firstName, userData.lastName].filter(Boolean).join(" ") || (userData.email ?? ""),
-  };
-
-  if (existingTeamId) {
-    const teamSnap = await db.collection("teams").doc(existingTeamId).get();
-    if (teamSnap.exists) {
-      // Keep owner display info fresh
-      await teamSnap.ref.set({ ownerInfo }, { merge: true });
-      return;
-    }
-  }
-
-  const teamRef = db.collection("teams").doc();
-  await teamRef.set({
-    ownerId:        ownerUid,
-    ownerInfo,
-    memberIds:      [],
-    memberInfo:     {},
-    pendingInvites: [],
-    seats:          TEAM_SEATS,
-    createdAt:      new Date().toISOString(),
-  });
-
-  await userRef.set({ teamId: teamRef.id }, { merge: true });
-}

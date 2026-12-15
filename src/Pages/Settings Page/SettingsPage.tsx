@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { IconSettings, IconMoon, IconSun, IconTrash, IconGrid } from '../../Components/Icons/Icons';
 import { CustomField, DEFAULT_FIELDS, getUserDefaultFields, saveUserDefaultFields } from '../../Interfaces/CustomField/CustomField';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../../Hooks/usePageTitle';
 import './SettingsPage.css';
 import logo from '../../Assets/Logo/LIVECUE-Logo.png';
@@ -14,7 +14,7 @@ import {
 import { getDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { usePlan } from '../../Hooks/usePlan';
-import { redirectToCustomerPortal } from '../../Services/StripeService/stripeService';
+import { redirectToCustomerPortal, syncMyPlan } from '../../Services/StripeService/stripeService';
 import { inviteTeamMember, removeTeamMember, leaveTeam, setMemberRole } from '../../Services/TeamService/teamService';
 import { PLAN_LIMITS } from '../../Config/planLimits';
 import { Team } from '../../Interfaces/Team/Team';
@@ -35,6 +35,15 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
     planExpiry, billingInterval, subscriptionStatus, cancelAtPeriodEnd,
   } = usePlan(currentUser?.uid);
   const [portalLoading, setPortalLoading] = useState(false);
+
+  // Back from the Stripe billing portal (return_url has ?billing=updated):
+  // pull the subscription from Stripe now so a plan change or cancellation
+  // shows at once. usePlan's live listener picks up the write.
+  const [searchParams] = useSearchParams();
+  const billingReturn = searchParams.get('billing') === 'updated';
+  useEffect(() => {
+    if (billingReturn) syncMyPlan();
+  }, [billingReturn]);
 
   const handleManageSubscription = async () => {
     setPortalLoading(true);
@@ -821,7 +830,10 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
               <div className="sp-danger-row">
                 <div>
                   <div className="sp-card-title">Delete Account</div>
-                  <div className="sp-card-desc">Permanently deletes your account and all associated data. This cannot be undone.</div>
+                  <div className="sp-card-desc">
+                    Permanently deletes your account and all associated data. This cannot be undone.
+                    {hasStripeSubscription && ' Your paid subscription is cancelled immediately and you will not be charged again.'}
+                  </div>
                 </div>
                 <button className="sp-btn-danger" onClick={() => setReauthAction('delete-account')}>
                   Delete Account
@@ -842,7 +854,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20 }}>
               {reauthAction === 'delete-account'
-                ? 'Enter your current password to permanently delete your account.'
+                ? `Enter your current password to permanently delete your account.${hasStripeSubscription ? ' Your subscription will be cancelled.' : ''}`
                 : 'Enter your current password to continue.'}
             </p>
             <input

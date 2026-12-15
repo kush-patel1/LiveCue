@@ -10,6 +10,7 @@ export interface User {
   planOverride?: Plan;
   planExpiry?: string;
   stripeCustomerId?: string;
+  stripeCustomerIds?: string[];  // every Stripe customer this user has checked out as
   stripeSubscriptionId?: string;
   teamId?: string;          // set when user owns or is a member of a team
 }

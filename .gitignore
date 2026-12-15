@@ -28,3 +28,8 @@ stripe-setup.sh
 
 # firebase deploy cache
 .firebase/
+
+# functions emulator secrets/env (test/run-e2e.sh writes fakes here)
+functions/.secret.local
+functions/.env.local
+firestore-debug.log

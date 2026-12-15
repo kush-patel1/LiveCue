@@ -7,6 +7,8 @@ import { auth, db, createUserWithEmailAndPassword, setDoc, doc } from "../../Bac
 import { sendEmailVerification } from "firebase/auth";
 import { applyGrantIfExists } from "../../Services/PlanService/grantCheck";
 import { claimMyInvite } from "../../Services/TeamService/teamService";
+import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
+import { isPlanPriceKey } from "../../Config/stripeLinks";
 import { safeRedirect } from "../../utils/safeRedirect";
 import { CredentialLoadingScreen } from "../../Components/LoadingScreen/CredentialLoadingScreen";
 import "../Login Page/Login.css";
@@ -63,7 +65,12 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
       const userData: User = { id: credential.user.uid, firstName, lastName, email, password: "" };
       setUser(userData);
       sessionStorage.setItem("CURRENT_USER", JSON.stringify(userData));
-      navigate(safeRedirect(searchParams.get("redirect")));
+      // Came from a "Buy" button: go straight on to Stripe checkout.
+      const next = await continueToCheckout(
+        searchParams.get("plan"), credential.user.uid, email,
+        safeRedirect(searchParams.get("redirect")),
+      );
+      if (next) navigate(next);
     } catch (error: any) {
       setLoading(false);
       if (error.code === "auth/email-already-in-use") {
@@ -161,7 +168,9 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
             {agreeError && <span className="auth-error">{agreeError}</span>}
           </div>
 
-          <button className="auth-submit" type="submit">Create account</button>
+          <button className="auth-submit" type="submit">
+            {isPlanPriceKey(searchParams.get("plan")) ? "Create account & continue to checkout" : "Create account"}
+          </button>
         </form>
 
         <p className="auth-footer">

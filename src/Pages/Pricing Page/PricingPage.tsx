@@ -19,19 +19,13 @@ const PLANS = {
   },
 };
 
-const FREE_FEATURES  = ["1 project","Up to 5 cues per project","Shareable live cue sheet","Basic cue fields"];
-const FREE_MISSING   = ["Custom fields","AI Excel import","Drag-to-reorder","Live schedule drift"];
+const DEMO_FEATURES  = ["A sample show, ready to run","Cue editor with custom fields","Live admin view with timer","Shareable live cue sheet"];
 const PRO_FEATURES   = ["Unlimited projects","Unlimited cues","Custom cue fields per project","Drag-to-reorder with auto time cascade","Live schedule drift indicators","AI Excel import (10/month)","Shareable live cue sheet","Viewer field show/hide controls"];
 const TEAM_FEATURES  = ["Everything in Pro","5 team seats","AI Excel import (50/month)","Priority support","Team billing management"];
 
 const CHECK = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
     <polyline points="20 6 9 17 4 12"/>
-  </svg>
-);
-const CROSS = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
   </svg>
 );
 
@@ -46,7 +40,8 @@ function PricingPage() {
   const live = paymentsEnabled();
 
   const handleCheckout = (key: PlanPriceKey) => {
-    if (!user) { navigate("/signup"); return; }
+    // Not signed in: sign up first, then go straight on to this checkout.
+    if (!user) { navigate(`/signup?plan=${key}`); return; }
     // Already subscribed → manage (upgrade/downgrade) via the Stripe portal
     // in Settings instead of creating a duplicate subscription.
     if (hasStripeSubscription) { navigate("/settings"); return; }
@@ -91,7 +86,7 @@ function PricingPage() {
         <p className="lp-eyebrow">Pricing</p>
         <h1 className="pp-hero-title">Simple, transparent pricing.</h1>
         <p className="pp-hero-sub">
-          No hidden fees. No long-term contracts. Start free and upgrade when you're ready.
+          No hidden fees. No long-term contracts. Try the demo, then pick the plan that fits.
         </p>
         {!live && (
           <div className="pp-coming-soon-banner">
@@ -122,29 +117,25 @@ function PricingPage() {
       <section className="pp-cards-section">
         <div className="pp-cards">
 
-          {/* Free */}
+          {/* Demo */}
           <div className="pp-card glass-card">
-            <div className="pp-card-plan">Free</div>
+            <div className="pp-card-plan">Demo</div>
             <div className="pp-card-price-row">
               <span className="pp-card-amount">$0</span>
-              <span className="pp-card-period">/ forever</span>
+              <span className="pp-card-period">/ no account needed</span>
             </div>
             <p className="pp-card-desc">
-              Perfect for exploring LiveCue or running a small one-time event.
+              Try LiveCue on a sample show before you buy. Nothing to sign up for.
             </p>
             <div className="pp-card-divider" />
             <ul className="pp-card-features">
-              {FREE_FEATURES.map((f) => (
+              {DEMO_FEATURES.map((f) => (
                 <li key={f} className="pp-feat pp-feat--yes"><span className="pp-feat-icon pp-feat-icon--yes">{CHECK}</span>{f}</li>
               ))}
-              {FREE_MISSING.map((f) => (
-                <li key={f} className="pp-feat pp-feat--no"><span className="pp-feat-icon pp-feat-icon--no">{CROSS}</span>{f}</li>
-              ))}
             </ul>
-            <button className="pp-card-btn pp-card-btn--outline" onClick={() => navigate("/signup")}>
-              Get Started Free
+            <button className="pp-card-btn pp-card-btn--outline" onClick={() => navigate("/demo")}>
+              Try the Demo
             </button>
-            <div className="pp-coming-soon-label">Free plan always available</div>
           </div>
 
           {/* Pro (featured) */}
@@ -213,7 +204,7 @@ function PricingPage() {
               { q: "Can I switch plans anytime?",           a: "Yes. Upgrade, downgrade, or cancel at any time. Billing adjusts automatically at your next cycle." },
               { q: "What counts as an AI import?",          a: "Each time you upload a spreadsheet and generate cues from it counts as one import. Previewing without confirming does not count." },
               { q: "Do viewers need an account?",           a: "No. Anyone with the shareable link can view the live cue sheet without signing up or logging in." },
-              { q: "What happens at the free tier limits?", a: "You can still view and run your existing project. To create more projects or add more cues, you'll be prompted to upgrade." },
+              { q: "Can I try it before paying?",           a: "Yes. The demo has a sample show you can edit and run live, with no account needed." },
               { q: "Is my data secure?",                    a: "All data is stored in Firebase (Google Cloud infrastructure) with per-user access controls. Your cue sheets are private to your account." },
               { q: "Discounts for nonprofits?",             a: "Yes — houses of worship, nonprofits, and educational institutions can contact us for a discounted rate." },
             ].map(({ q, a }) => (
@@ -236,7 +227,7 @@ function PricingPage() {
           </p>
           <div className="pp-cta-btns">
             <button className="pp-cta-btn-primary" onClick={() => navigate("/contact")}>Contact Us</button>
-            <button className="pp-cta-btn-ghost" onClick={() => navigate("/signup")}>Start for Free</button>
+            <button className="pp-cta-btn-ghost" onClick={() => navigate("/demo")}>Try the Demo</button>
           </div>
         </div>
       </section>
