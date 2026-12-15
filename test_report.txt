@@ -13,12 +13,13 @@ FAIL src/App.test.tsx
           at Array.map (<anonymous>)
       at Emittery.emit (node_modules/emittery/index.js:258:23)
 
+PASS src/Pages/Cue Input/cueTiming.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   11.62 |    13.72 |    5.57 |   10.93 |                                             
+All files                         |   13.16 |    14.29 |    6.79 |   12.42 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -90,12 +91,14 @@ All files                         |   11.62 |    13.72 |    5.57 |   10.93 |
   CheckoutSuccess.tsx             |       0 |        0 |       0 |       0 | 13-119                                      
  src/Pages/Contact Page           |       0 |        0 |       0 |       0 |                                             
   ContactPage.tsx                 |       0 |        0 |       0 |       0 | 10-219                                      
- src/Pages/Cue Input              |   29.17 |     31.6 |   16.81 |   28.49 |                                             
-  CueInput.tsx                    |       0 |        0 |       0 |       0 | 32-1272                                     
+ src/Pages/Cue Input              |   30.02 |    29.98 |   18.36 |   29.48 |                                             
+  CueInput.tsx                    |       0 |        0 |       0 |       0 | 36-1407                                     
+  DurationPicker.tsx              |       0 |        0 |       0 |       0 | 6-184                                       
   ImportWizard.tsx                |       0 |        0 |       0 |       0 | 33-621                                      
+  cueTiming.ts                    |   93.54 |    84.61 |     100 |     100 | 22-35,38,48-67,70,149                       
   importParsing.ts                |      99 |    95.78 |     100 |     100 | 112,195,208,272,319-325,454-455,568,607-608 
  src/Pages/Home Page              |       0 |        0 |       0 |       0 |                                             
-  HomePage.tsx                    |       0 |        0 |       0 |       0 | 30-707                                      
+  HomePage.tsx                    |       0 |        0 |       0 |       0 | 31-711                                      
  src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                                             
   LandingPage.tsx                 |       0 |        0 |       0 |       0 | 13-474                                      
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                                             
@@ -131,8 +134,8 @@ All files                         |   11.62 |    13.72 |    5.57 |   10.93 |
   safeRedirect.ts                 |       0 |        0 |       0 |       0 | 10-17                                       
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 
-Test Suites: 1 failed, 1 passed, 2 total
-Tests:       162 passed, 162 total
+Test Suites: 1 failed, 2 passed, 3 total
+Tests:       185 passed, 185 total
 Snapshots:   0 total
-Time:        6.132 s
+Time:        5.221 s
 Ran all test suites.
