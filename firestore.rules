@@ -94,7 +94,7 @@ service cloud.firestore {
     match /contactMessages/{id} {
       allow create: if request.resource.data.keys().hasOnly([
             'firstName', 'lastName', 'email', 'eventType', 'subject',
-            'message', 'fromUid', 'createdAt'])
+            'message', 'fromUid', 'createdAt', 'handled'])
         && request.resource.data.email is string
         && request.resource.data.email.size() <= 200
         && request.resource.data.message is string
@@ -110,6 +110,7 @@ service cloud.firestore {
         && request.resource.data.get('eventType', '').size() <= 100
         && request.resource.data.get('createdAt', '') is string
         && request.resource.data.get('createdAt', '').size() <= 40
+        && request.resource.data.get('handled', false) == false
         && (request.resource.data.get('fromUid', null) == null
             || (request.auth != null && request.resource.data.fromUid == request.auth.uid));
       allow read, update, delete: if false;
