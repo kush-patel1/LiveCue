@@ -3,6 +3,9 @@ import { usePageTitle } from "../../Hooks/usePageTitle";
 import "./LandingPage.css";
 import logo from "../../Assets/Logo/LIVECUE-Logo.png";
 import { clickable } from "../../utils/clickable";
+import { auth } from "../../Backend/firebase";
+import { PlanPriceKey } from "../../Config/stripeLinks";
+import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
 
 
 const scrollTo = (id: string) => {
@@ -144,6 +147,15 @@ const REVIEWS = [
 function LandingPage() {
   usePageTitle("Live Event Cue Management");
   const navigate = useNavigate();
+
+  // Buy Pro: signed out → create an account, then straight on to Stripe
+  // checkout (SignUp reads ?plan). Signed in → straight to checkout.
+  const buyPro = async (key: PlanPriceKey) => {
+    const user = auth.currentUser;
+    if (!user) { navigate(`/signup?plan=${key}`); return; }
+    const next = await continueToCheckout(key, user.uid, user.email, "/pricing");
+    if (next) navigate(next);
+  };
 
   return (
     <div className="lp-root">
@@ -323,8 +335,11 @@ function LandingPage() {
               <li>Drag-to-reorder</li>
               <li>Shareable live view</li>
             </ul>
-            <button className="btn-price btn-price-white" onClick={() => navigate("/pricing")}>
+            <button className="btn-price btn-price-white" onClick={() => buyPro("pro_monthly")}>
               Start Pro
+            </button>
+            <button className="lp-price-alt" onClick={() => buyPro("pro_annual")}>
+              or $120/year (save $48)
             </button>
           </div>
           </div>
@@ -340,8 +355,8 @@ function LandingPage() {
               <li>AI Excel import (50/month)</li>
               <li>Priority support</li>
             </ul>
-            <button className="btn-price btn-price-outline" onClick={() => navigate("/pricing")}>
-              Start Team
+            <button className="btn-price btn-price-outline btn-price-disabled" disabled>
+              Coming Soon
             </button>
           </div>
 
