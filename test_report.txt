@@ -18,7 +18,7 @@ A worker process has failed to exit gracefully and has been force exited. This i
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   11.66 |    13.78 |     5.6 |   10.96 |                                             
+All files                         |   11.62 |    13.72 |    5.57 |   10.93 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -97,7 +97,7 @@ All files                         |   11.66 |    13.78 |     5.6 |   10.96 |
  src/Pages/Home Page              |       0 |        0 |       0 |       0 |                                             
   HomePage.tsx                    |       0 |        0 |       0 |       0 | 30-707                                      
  src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                                             
-  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 11-450                                      
+  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 13-474                                      
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                                             
   PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                                       
   TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                                       
@@ -109,11 +109,11 @@ All files                         |   11.66 |    13.78 |     5.6 |   10.96 |
  src/Pages/NotFound               |       0 |        0 |       0 |       0 |                                             
   NotFound.tsx                    |       0 |        0 |       0 |       0 | 6-17                                        
  src/Pages/Pricing Page           |       0 |        0 |       0 |       0 |                                             
-  PricingPage.tsx                 |       0 |        0 |       0 |       0 | 11-260                                      
+  PricingPage.tsx                 |       0 |        0 |       0 |       0 | 12-276                                      
  src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                                             
   SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-896                                      
  src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                                             
-  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-159                                      
+  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-163                                      
   SignUpProps.ts                  |       0 |        0 |       0 |       0 |                                             
  src/Pages/Timer                  |       0 |        0 |       0 |       0 |                                             
   TimerView.tsx                   |       0 |        0 |       0 |       0 | 10-51                                       
@@ -134,5 +134,5 @@ All files                         |   11.66 |    13.78 |     5.6 |   10.96 |
 Test Suites: 1 failed, 1 passed, 2 total
 Tests:       162 passed, 162 total
 Snapshots:   0 total
-Time:        5.984 s
+Time:        6.132 s
 Ran all test suites.
