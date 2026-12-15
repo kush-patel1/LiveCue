@@ -3,10 +3,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import logo from "../../Assets/Logo/LIVECUE-Logo.png";
 import { auth } from "../../Backend/firebase";
+import { sendEmailVerification } from "firebase/auth";
 import { acceptTeamInvite } from "../../Services/TeamService/teamService";
 import "./AcceptInvite.css";
 
-type State = "loading" | "success" | "error" | "no-invite";
+type State = "loading" | "success" | "error" | "no-invite" | "verify";
 
 function AcceptInvite() {
   usePageTitle("Team Invite");
@@ -17,6 +18,7 @@ function AcceptInvite() {
   const [state, setState] = useState<State>("loading");
   const [errorMsg, setErrorMsg] = useState("");
   const [countdown, setCountdown] = useState(5);
+  const [verifySent, setVerifySent] = useState(false);
 
   useEffect(() => {
     if (!teamId) {
@@ -37,6 +39,10 @@ function AcceptInvite() {
       }
 
       try {
+        // Pick up a verification done since sign-in (e.g. in another tab), so
+        // the function sees email_verified on a fresh ID token.
+        await user.reload().catch(() => {});
+        if (auth.currentUser?.emailVerified) await auth.currentUser.getIdToken(true).catch(() => "");
         await acceptTeamInvite(teamId);
         // Clear the cached plan so usePlan picks up the new teamId
         sessionStorage.removeItem("LIVECUE_PLAN");
@@ -49,6 +55,12 @@ function AcceptInvite() {
         } else if (code === "functions/permission-denied") {
           setState("no-invite");
           setErrorMsg("No pending invite was found for your email address. The invite may have been revoked.");
+        } else if (code === "functions/failed-precondition") {
+          setState("verify");
+          setErrorMsg("Joining a team needs a verified email address. We've sent you a verification link. Click it, then reopen this invite.");
+          if (!user.emailVerified) {
+            sendEmailVerification(user).then(() => setVerifySent(true)).catch(() => {});
+          }
         } else if (code === "functions/resource-exhausted") {
           setState("error");
           setErrorMsg("This team is full. Ask your team owner to free up a seat before you can join.");
@@ -122,6 +134,23 @@ function AcceptInvite() {
             <p className="ai-body">{errorMsg}</p>
             <button className="ai-btn ai-btn--secondary" onClick={() => navigate("/")}>
               Back to Home
+            </button>
+          </>
+        )}
+
+        {state === "verify" && (
+          <>
+            <div className="ai-icon ai-icon--warn">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 4h16v16H4z" />
+                <polyline points="22,6 12,13 2,6" />
+              </svg>
+            </div>
+            <h1 className="ai-title">Verify your email</h1>
+            <p className="ai-body">{errorMsg}</p>
+            {verifySent && <p className="ai-countdown">Sent to {auth.currentUser?.email}</p>}
+            <button className="ai-btn" onClick={() => window.location.reload()}>
+              I've verified, try again
             </button>
           </>
         )}
