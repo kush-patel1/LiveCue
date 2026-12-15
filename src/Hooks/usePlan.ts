@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { db, doc } from "../Backend/firebase";
-import { getDoc } from "firebase/firestore";
+import { getDoc, onSnapshot } from "firebase/firestore";
 import { Plan, PLAN_LIMITS } from "../Config/planLimits";
 
 export type TeamRole = "owner" | "editor" | "operator" | "viewer";
@@ -103,10 +103,13 @@ export function usePlan(uid: string | null | undefined): PlanState {
       return;
     }
 
-    let active = true;
-    getDoc(doc(db, "users", uid))
-      .then((snap) => {
-        if (!active) return;
+    // Live listener, not a one-off read: when the webhook (or the checkout
+    // page's sync) writes the new plan, every screen updates at once with no
+    // refresh or re-login. The sessionStorage copy only avoids a flash of
+    // "free" on first paint.
+    const unsubscribe = onSnapshot(
+      doc(db, "users", uid),
+      (snap) => {
         if (snap.exists()) {
           const data = snap.data();
           const resolvedTeamId: string | null = data.teamId ?? null;
@@ -146,11 +149,12 @@ export function usePlan(uid: string | null | undefined): PlanState {
             sessionStorage.removeItem(TEAM_OWNER_CACHE_KEY);
           }
         }
-      })
-      .catch(() => {})
-      .finally(() => { if (active) setLoading(false); });
+        setLoading(false);
+      },
+      () => setLoading(false),
+    );
 
-    return () => { active = false; };
+    return unsubscribe;
   }, [uid]);
 
   const limits = PLAN_LIMITS[plan];

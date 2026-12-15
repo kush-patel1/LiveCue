@@ -13,3 +13,22 @@ export async function redirectToCustomerPortal(): Promise<void> {
   const { data } = await fn({});
   if (data.url) window.location.href = data.url;
 }
+
+/**
+ * Asks the server to re-read this user's subscription from Stripe and update
+ * their plan now, instead of waiting for a webhook. Pass the checkout session
+ * id from the success URL when there is one. Never throws: the webhook and the
+ * scheduled reconcile are the backstops.
+ */
+export async function syncMyPlan(sessionId?: string | null): Promise<{ plan: string } | null> {
+  try {
+    const fn = httpsCallable<{ sessionId?: string }, { plan: string; status: string | null; result: string }>(
+      getFunctions(),
+      "syncMyPlan"
+    );
+    const { data } = await fn(sessionId ? { sessionId } : {});
+    return data;
+  } catch {
+    return null;
+  }
+}

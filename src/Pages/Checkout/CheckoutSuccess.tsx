@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import logo from "../../Assets/Logo/LIVECUE-Logo.png";
 import "./CheckoutSuccess.css";
 import { auth, db, doc } from "../../Backend/firebase";
-import { getDoc } from "firebase/firestore";
+import { onSnapshot } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
+import { syncMyPlan } from "../../Services/StripeService/stripeService";
 
 type Status = "activating" | "active" | "slow";
 
-const POLL_MS = 2000;
-const SLOW_AFTER_MS = 20000; // show "taking longer than usual" after 20s
+const SLOW_AFTER_MS = 20000;  // show "taking longer than usual" after 20s
+const RESYNC_EVERY_MS = 8000;  // ask the server to re-check Stripe this often
+const MAX_RESYNCS = 8;
 
 function CheckoutSuccess() {
   usePageTitle("Checkout Complete");
@@ -17,37 +20,52 @@ function CheckoutSuccess() {
   const [status, setStatus] = useState<Status>("activating");
   const [planName, setPlanName] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
+  const activeRef = useRef(false);
 
-  // Poll the user doc until the Stripe webhook writes the paid plan.
+  // The payment link's success URL carries ?session_id={CHECKOUT_SESSION_ID}.
+  const [params] = useSearchParams();
+  const sessionId = params.get("session_id");
+
+  // Watch the user doc live, and at the same time ask the server to pull the
+  // subscription from Stripe right away, so activation never depends on the
+  // webhook arriving (or arriving in the right order).
   useEffect(() => {
     let cancelled = false;
+    let unsubDoc: (() => void) | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
 
-    const check = async () => {
-      const uid = auth.currentUser?.uid;
-      if (!uid) return;
-      try {
-        const snap = await getDoc(doc(db, "users", uid));
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      if (!user || unsubDoc) return;
+      unsubDoc = onSnapshot(doc(db, "users", user.uid), (snap) => {
         const data = snap.data() ?? {};
         const plan = data.planOverride ?? data.plan ?? "free";
         if (!cancelled && plan !== "free") {
-          // Refresh the cached plan so the rest of the app picks it up
           sessionStorage.setItem("LIVECUE_PLAN", plan);
           sessionStorage.setItem("LIVECUE_HAS_SUB", data.stripeSubscriptionId ? "1" : "0");
+          activeRef.current = true;
           setPlanName(plan);
           setStatus("active");
         }
-      } catch { /* transient read error — keep polling */ }
-    };
+      }, () => { /* transient — the resync loop keeps trying */ });
 
-    check();
-    const id = setInterval(() => {
-      if (Date.now() - startedAt.current > SLOW_AFTER_MS) {
-        setStatus((s) => (s === "activating" ? "slow" : s));
-      }
-      check();
-    }, POLL_MS);
-    return () => { cancelled = true; clearInterval(id); };
-  }, []);
+      let tries = 0;
+      syncMyPlan(sessionId);
+      timer = setInterval(() => {
+        if (activeRef.current) { if (timer) clearInterval(timer); return; }
+        if (Date.now() - startedAt.current > SLOW_AFTER_MS) {
+          setStatus((s) => (s === "activating" ? "slow" : s));
+        }
+        if (++tries <= MAX_RESYNCS) syncMyPlan(sessionId);
+      }, RESYNC_EVERY_MS);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubAuth();
+      unsubDoc?.();
+      if (timer) clearInterval(timer);
+    };
+  }, [sessionId]);
 
   // Once active, auto-redirect after a short beat
   useEffect(() => {

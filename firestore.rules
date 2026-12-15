@@ -9,7 +9,8 @@ service cloud.firestore {
       return keys.hasAny([
         'plan', 'planOverride', 'planExpiry', 'billingInterval',
         'subscriptionStatus', 'cancelAtPeriodEnd',
-        'stripeCustomerId', 'stripeSubscriptionId', 'teamId'
+        'stripeCustomerId', 'stripeCustomerIds', 'stripeSubscriptionId', 'teamId',
+        'billingReadAt', 'billingSyncedAt'
       ]);
     }
 
