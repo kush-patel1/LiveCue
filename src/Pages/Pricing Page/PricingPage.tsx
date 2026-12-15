@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import "./PricingPage.css";
@@ -35,7 +36,10 @@ function PricingPage() {
   const [billing, setBilling] = useState<"monthly" | "annual">("monthly");
   const plan = PLANS[billing];
 
-  const user = auth.currentUser;
+  // Track sign-in live: auth.currentUser is still null on first render after
+  // a page load, which made returning users look signed out.
+  const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
+  useEffect(() => onAuthStateChanged(auth, setUser), []);
   const { plan: currentPlan, hasStripeSubscription } = usePlan(user?.uid);
   const live = paymentsEnabled();
 
@@ -76,8 +80,14 @@ function PricingPage() {
           <li><span {...clickable(() => navigate("/"))}>Features</span></li>
         </ul>
         <div className="lp-nav-cta">
-          <button className="btn-nav-login" onClick={() => navigate("/login")}>Log in</button>
-          <button className="btn-nav-signup" onClick={() => navigate("/signup")}>Get Started</button>
+          {user ? (
+            <button className="btn-nav-signup" onClick={() => navigate("/HomePage")}>Go to Dashboard</button>
+          ) : (
+            <>
+              <button className="btn-nav-login" onClick={() => navigate("/login")}>Log in</button>
+              <button className="btn-nav-signup" onClick={() => navigate("/signup")}>Get Started</button>
+            </>
+          )}
         </div>
       </nav>
 
@@ -165,6 +175,12 @@ function PricingPage() {
               >
                 {paidBtnLabel("pro")}
               </button>
+              {user && !hasStripeSubscription && (
+                <p className="pp-card-savings" style={{ marginTop: 10, textAlign: "center", overflowWrap: "anywhere" }}>
+                  Buying as {user.email}.{" "}
+                  <span style={{ textDecoration: "underline", cursor: "pointer" }} {...clickable(() => { signOut(auth); sessionStorage.clear(); })}>Not you?</span>
+                </p>
+              )}
             </div>
           </div>
 
