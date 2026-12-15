@@ -18,7 +18,7 @@ A worker process has failed to exit gracefully and has been force exited. This i
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   11.81 |    13.98 |    5.63 |   11.09 |                                             
+All files                         |   11.69 |     13.8 |    5.61 |   10.99 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -47,7 +47,7 @@ All files                         |   11.81 |    13.98 |    5.63 |   11.09 |
   WelcomeModal.tsx                |       0 |        0 |       0 |       0 | 13-52                                       
  src/Config                       |       0 |        0 |       0 |       0 |                                             
   planLimits.ts                   |       0 |      100 |     100 |       0 | 10                                          
-  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-38                                        
+  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-42                                        
  src/Demo                         |       0 |        0 |       0 |       0 |                                             
   DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-342                                      
   DemoBanner.tsx                  |       0 |        0 |       0 |       0 | 14-28                                       
@@ -59,7 +59,7 @@ All files                         |   11.81 |    13.98 |    5.63 |   11.09 |
  src/Hooks                        |       0 |        0 |       0 |       0 |                                             
   useDialog.ts                    |       0 |        0 |       0 |       0 | 4-47                                        
   usePageTitle.ts                 |       0 |        0 |       0 |       0 | 4-6                                         
-  usePlan.ts                      |       0 |        0 |       0 |       0 | 37-172                                      
+  usePlan.ts                      |       0 |        0 |       0 |       0 | 37-176                                      
  src/Interfaces/Comment           |       0 |        0 |       0 |       0 |                                             
   CueComment.ts                   |       0 |        0 |       0 |       0 |                                             
  src/Interfaces/Cue               |       0 |        0 |       0 |       0 |                                             
@@ -87,7 +87,7 @@ All files                         |   11.81 |    13.98 |    5.63 |   11.09 |
  src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                                             
   AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39                                       
  src/Pages/Checkout               |       0 |        0 |       0 |       0 |                                             
-  CheckoutSuccess.tsx             |       0 |        0 |       0 |       0 | 11-101                                      
+  CheckoutSuccess.tsx             |       0 |        0 |       0 |       0 | 13-119                                      
  src/Pages/Contact Page           |       0 |        0 |       0 |       0 |                                             
   ContactPage.tsx                 |       0 |        0 |       0 |       0 | 10-219                                      
  src/Pages/Cue Input              |   29.17 |     31.6 |   16.81 |   28.49 |                                             
@@ -104,23 +104,24 @@ All files                         |   11.81 |    13.98 |    5.63 |   11.09 |
  src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                                             
   LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 20-320                                      
  src/Pages/Login Page             |       0 |        0 |       0 |       0 |                                             
-  Login.tsx                       |       0 |        0 |       0 |       0 | 17-139                                      
+  Login.tsx                       |       0 |        0 |       0 |       0 | 18-145                                      
   LoginProps.ts                   |       0 |        0 |       0 |       0 |                                             
  src/Pages/NotFound               |       0 |        0 |       0 |       0 |                                             
   NotFound.tsx                    |       0 |        0 |       0 |       0 | 6-17                                        
  src/Pages/Pricing Page           |       0 |        0 |       0 |       0 |                                             
-  PricingPage.tsx                 |       0 |        0 |       0 |       0 | 11-269                                      
+  PricingPage.tsx                 |       0 |        0 |       0 |       0 | 11-260                                      
  src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                                             
-  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-884                                      
+  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-896                                      
  src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                                             
-  SignUp.tsx                      |       0 |        0 |       0 |       0 | 16-152                                      
+  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-159                                      
   SignUpProps.ts                  |       0 |        0 |       0 |       0 |                                             
  src/Pages/Timer                  |       0 |        0 |       0 |       0 |                                             
   TimerView.tsx                   |       0 |        0 |       0 |       0 | 10-51                                       
  src/Services/PlanService         |       0 |        0 |       0 |       0 |                                             
   grantCheck.ts                   |       0 |        0 |       0 |       0 | 13-37                                       
  src/Services/StripeService       |       0 |        0 |       0 |       0 |                                             
-  stripeService.ts                |       0 |        0 |       0 |       0 | 9-14                                        
+  continueToCheckout.ts           |       0 |        0 |       0 |       0 | 20-28                                       
+  stripeService.ts                |       0 |        0 |       0 |       0 | 9-32                                        
  src/Services/TeamService         |       0 |      100 |       0 |       0 |                                             
   teamService.ts                  |       0 |      100 |       0 |       0 | 3-44                                        
  src/utils                        |   10.63 |    16.66 |    7.69 |   10.81 |                                             
@@ -133,5 +134,5 @@ All files                         |   11.81 |    13.98 |    5.63 |   11.09 |
 Test Suites: 1 failed, 1 passed, 2 total
 Tests:       162 passed, 162 total
 Snapshots:   0 total
-Time:        5.025 s
+Time:        6.764 s
 Ran all test suites.
