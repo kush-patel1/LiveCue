@@ -153,7 +153,8 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
     try {
       const docRef = await addDoc(collection(db, 'projects'), newProject);
       newProject.firebaseID = docRef.id;
-      setProjects(prev => [...prev, newProject]);
+      // The project listener may already have added it; don't show it twice.
+      setProjects(prev => prev.some(p => p.firebaseID === docRef.id) ? prev : [...prev, newProject]);
     } catch (err) {
       console.error('Error adding project:', err);
     }
