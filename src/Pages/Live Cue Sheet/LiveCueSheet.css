@@ -238,6 +238,27 @@
 }
 
 .lcs-card--past   { opacity: 0.55; }
+.lcs-card--skipped { opacity: 0.4; }
+.lcs-status-over { color: #ff6b61; font-weight: 600; }
+.lcs-mini { margin: 0 16px; }
+.lcs-mini .lcm-bar { margin: 10px 0 0; }
+@media (max-width: 640px) { .lcs-mini { margin: 0 10px; } }
+.lcs-card--skipped .lcs-card-title,
+.lcs-card--skipped .lcs-time-val { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); }
+.lcs-skipped-badge {
+  flex-shrink: 0;
+  align-self: center;
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffb340;
+  background: rgba(255, 179, 64, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 179, 64, 0.25);
+}
 .lcs-card--future { opacity: 0.85; }
 .lcs-card--next   { background: var(--lcs-glass-strong); }
 
@@ -612,4 +633,20 @@
   .lcs-scroll-track { padding: 14px 10px 90px; gap: 12px; scroll-snap-type: x mandatory; }
   .lcs-card       { width: 84vw; max-width: 320px; scroll-snap-align: center; }
   .lcs-card--live { width: 88vw; max-width: 340px; }
+}
+
+/* ── Private sheet note (owner/team view when the live link is off) ── */
+.lcs-private-note {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 10px 16px 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--text-secondary, #9aa8b1);
+  background: var(--lcs-glass);
+  -webkit-backdrop-filter: var(--lcs-blur);
+  backdrop-filter: var(--lcs-blur);
+  border: 1px solid var(--lcs-glass-border);
 }

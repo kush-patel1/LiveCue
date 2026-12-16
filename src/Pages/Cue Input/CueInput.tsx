@@ -310,8 +310,9 @@ function CueInput({ projects }: CueInputProps) {
   const [showAIImport, setShowAIImport] = useState(false);
   const [upgradeFeature, setUpgradeFeature] = useState<UpgradeFeature | null>(null);
 
-  const uid = (JSON.parse(sessionStorage.getItem('CURRENT_USER') || 'null'))?.id ?? null;
-  const { plan, canAddCue, canUseCustomFields, canDragReorder, canUseAIImport, canEdit, teamRole } = usePlan(uid);
+  // usePlan follows Firebase Auth itself; CURRENT_USER in sessionStorage is
+  // missing in any tab where the session was restored rather than typed in.
+  const { plan, canAddCue, canUseCustomFields, canDragReorder, canUseAIImport, canEdit, teamRole } = usePlan(auth.currentUser?.uid);
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldType, setNewFieldType] = useState<'text' | 'time'>('text');
   const [deleteCueId, setDeleteCueId] = useState<string | null>(null);

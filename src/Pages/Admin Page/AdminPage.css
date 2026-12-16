@@ -1038,6 +1038,238 @@
 .adm-card-edit-btn svg,
 .adm-drawer-close svg { flex-shrink: 0; }
 
+/* ── Live editing (reorder, quick edit, nudge, skip, insert, undo) ── */
+.adm-runway-wrap { position: relative; }
+
+.adm-runway-header { gap: 10px; }
+.adm-runway-label { margin-right: auto; }
+.adm-runway-hint {
+  font-size: 11px;
+  color: var(--cr-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.adm-undo-btn,
+.adm-insert-now-btn,
+.adm-act-btn,
+.adm-card-grip,
+.adm-toast-undo,
+.adm-toast-close {
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--g-chip);
+  border: 1px solid var(--g-hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--cr-text-dim);
+  transition: background 0.2s var(--g-ease), color 0.2s var(--g-ease), transform 0.2s var(--g-ease), opacity 0.2s;
+}
+.adm-undo-btn:hover:not(:disabled),
+.adm-insert-now-btn:hover,
+.adm-act-btn:hover:not(:disabled),
+.adm-card-grip:hover,
+.adm-toast-close:hover { background: var(--g-chip-hover); color: var(--cr-text); }
+.adm-undo-btn:active:not(:disabled),
+.adm-insert-now-btn:active,
+.adm-act-btn:active:not(:disabled) { transform: scale(0.96); }
+.adm-undo-btn:disabled,
+.adm-act-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.adm-undo-btn {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cr-text);
+}
+
+.adm-insert-now-btn {
+  width: 100%;
+  padding: 9px 0;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Upcoming cards can be picked up anywhere; don't select text while dragging */
+.adm-card--draggable {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.adm-card--draggable .adm-inline-input { -webkit-user-select: text; user-select: text; cursor: text; }
+.adm-card--draggable .adm-act-btn,
+.adm-card--draggable .adm-card-edit-btn { cursor: pointer; }
+.adm-card--dragging, .adm-card--dragging * { cursor: grabbing !important; }
+
+/* Grip for dragging upcoming cards */
+.adm-card-grip {
+  flex-shrink: 0;
+  width: 22px;
+  height: 32px;
+  margin-right: -6px;
+  border-radius: 9px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--cr-text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+.adm-card-grip:active { cursor: grabbing; }
+
+.adm-card--dragging {
+  z-index: 5;
+  opacity: 1 !important;
+  box-shadow: inset 0 1px 0 var(--g-hi), 0 0 0 2px rgba(143, 185, 199, 0.45), var(--g-shadow-lg);
+}
+.adm-card-times--preview { box-shadow: inset 0 0 0 1px rgba(143, 185, 199, 0.5); }
+.adm-card-times--preview .adm-time-val { color: var(--g-accent); }
+
+/* Tap-to-edit values: look like text, hint on hover */
+.adm-editable {
+  font: inherit;
+  text-align: left;
+  border: none;
+  cursor: text;
+  border-radius: 8px;
+  margin: -2px -6px;
+  padding: 2px 6px;
+  background: transparent;
+  color: inherit;
+  transition: background 0.15s var(--g-ease), box-shadow 0.15s var(--g-ease);
+}
+.adm-editable:hover,
+.adm-editable:focus-visible {
+  background: var(--g-chip-hover);
+  box-shadow: inset 0 0 0 1px var(--g-hairline);
+  outline: none;
+}
+.adm-card-title.adm-editable { font-size: 15px; font-weight: 650; line-height: 1.3; letter-spacing: -0.01em; color: var(--cr-text); }
+.adm-f-val.adm-editable { font-size: 13px; color: var(--cr-text); word-break: break-word; }
+.adm-dur.adm-editable {
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--g-fill-strong);
+  color: var(--cr-text-dim);
+  box-shadow: inset 0 0 0 1px var(--g-hairline);
+}
+.adm-card--live .adm-dur.adm-editable { background: rgba(87, 132, 147, 0.3); color: var(--cr-text); }
+.adm-dur.adm-editable:hover { background: var(--g-chip-hover); color: var(--cr-text); }
+
+.adm-inline-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 13px;
+  color: var(--cr-text);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(143, 185, 199, 0.55);
+  border-radius: 9px;
+  padding: 4px 8px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(87, 132, 147, 0.25);
+}
+.adm-inline-input--title { font-size: 15px; font-weight: 650; }
+.adm-inline-input--dur { flex: 0 0 78px; width: 78px; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+
+/* Quick actions row */
+.adm-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 12px 0;
+}
+.adm-nudge { display: inline-flex; gap: 4px; margin-right: auto; }
+.adm-act-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.adm-act-btn--add { width: 28px; padding: 0; color: var(--cr-text); }
+.adm-act-btn--restore {
+  color: var(--cr-text);
+  background: rgba(87, 132, 147, 0.22);
+  border-color: rgba(143, 185, 199, 0.3);
+}
+.adm-card-actions .adm-act-btn:only-child,
+.adm-card--skipped .adm-card-actions .adm-act-btn--restore { margin-right: auto; }
+
+/* Skipped cues */
+.adm-card--skipped { opacity: 0.45; }
+.adm-card--skipped:hover { opacity: 0.85; }
+.adm-card--skipped .adm-card-title,
+.adm-card--skipped .adm-time-val { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); }
+.adm-skipped-badge {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--cr-amber);
+  background: rgba(255, 179, 64, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 179, 64, 0.25);
+}
+
+/* Toast with Undo */
+.adm-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--cr-text);
+  background: rgba(22, 28, 33, 0.72);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-border);
+  box-shadow: inset 0 1px 0 var(--g-hi), var(--g-shadow-lg);
+  animation: adm-toast-in 0.3s var(--g-ease);
+}
+.adm-toast > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-toast--error { border-color: rgba(255, 69, 58, 0.45); }
+.adm-toast-undo {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #fff;
+  background: linear-gradient(180deg, #6b9cac, #578493);
+  border-color: rgba(143, 185, 199, 0.45);
+}
+.adm-toast-close { flex-shrink: 0; width: 26px; height: 26px; border-radius: 999px; padding: 0; }
+@keyframes adm-toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
 /* ── Accessibility fallbacks ── */
 @media (prefers-reduced-transparency: reduce) {
   .adm-topbar, .adm-console, .adm-card, .adm-drawer, .adm-drawer-overlay {
@@ -1045,6 +1277,7 @@
     backdrop-filter: none;
   }
   .adm-topbar, .adm-console, .adm-card, .adm-drawer { background-color: #161b20; }
+  .adm-toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: #161b20; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1083,5 +1316,7 @@
   .adm-runway-wrap { overflow: visible; }
   .adm-runway { padding-bottom: 20px; overflow-y: visible; }
   .adm-card { width: 84vw; max-width: 340px; }
+  .adm-runway-hint { display: none; }
+  .adm-toast { position: fixed; bottom: 12px; }
   .adm-drawer { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 88vh; }
 }
