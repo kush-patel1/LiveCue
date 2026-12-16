@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IconPrinter, IconPlay, IconPause, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX } from "../../Components/Icons/Icons";
+import { IconPrinter, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX } from "../../Components/Icons/Icons";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import { useNavigate, useParams } from "react-router-dom";
 import "./AdminPage.css";
@@ -111,9 +111,6 @@ function AdminPage({ projects }: AdminPageProps) {
   usePageTitle(project ? `${project.title} – Admin` : "Admin");
   const [fields, setFields] = useState<CustomField[]>(DEFAULT_FIELDS);
   const [loading, setLoading] = useState(true);
-  const [isLive, setIsLive] = useState(false);
-  const [isRunning, setIsRunning] = useState(false);
-  const [elapsedTime, setElapsedTime] = useState(0);
   const [now, setNow] = useState(new Date());
   const [urlCopied, setUrlCopied] = useState(false);
   const [shareEnabled, setShareEnabled] = useState(true);
@@ -162,13 +159,6 @@ function AdminPage({ projects }: AdminPageProps) {
     return () => clearInterval(id);
   }, []);
 
-  // Elapsed timer
-  useEffect(() => {
-    if (!isRunning) return;
-    const id = setInterval(() => setElapsedTime(p => p + 1), 1000);
-    return () => clearInterval(id);
-  }, [isRunning]);
-
   // Auto-scroll live card to center
   useEffect(() => {
     if (liveCardRef.current && scrollRef.current) {
@@ -186,6 +176,16 @@ function AdminPage({ projects }: AdminPageProps) {
   const liveCue = liveIdx >= 0 ? sorted[liveIdx] : null;
   const nextCue = liveIdx >= 0 ? sorted[liveIdx + 1] : sorted[0];
   const globalDrift = liveIdx >= 0 ? driftMinutes(sorted, liveIdx, now.getTime()) : null;
+  const isOnAir = liveIdx >= 0;
+
+  // Show timer: runs from the moment the first cue went live, derived from
+  // Firestore so it survives reloads and matches on every device. It only
+  // ticks while a cue is live (stale start times from an earlier run are ignored).
+  const showStartIso = sorted[0]?.actualStartTime
+    ?? sorted.map(c => c.actualStartTime).filter((t): t is string => !!t).sort()[0];
+  const showElapsedSecs = isOnAir && showStartIso
+    ? Math.max(0, Math.floor((now.getTime() - new Date(showStartIso).getTime()) / 1000))
+    : 0;
 
   const ns = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
@@ -203,16 +203,16 @@ function AdminPage({ projects }: AdminPageProps) {
     ? Math.min(100, Math.max(0, (liveElapsedSecs / liveDurationSecs) * 100))
     : 0;
 
-  const toggleLive = async () => {
-    setIsLive(true);
-    setIsRunning(true);
-    if (sorted[0]) {
-      await updateDoc(doc(db, 'cues', sorted[0].id), { actualStartTime: new Date().toISOString() });
-    }
+  // Put the first cue live; its actualStartTime is what starts the show timer.
+  const goLive = async () => {
+    if (!sorted[0]) return;
+    const batch = writeBatch(db);
+    sorted.forEach((c, i) => {
+      if (i === 0) batch.update(doc(db, 'cues', c.id), { isLive: true, actualStartTime: new Date().toISOString() });
+      else if (c.isLive) batch.update(doc(db, 'cues', c.id), { isLive: false });
+    });
+    await batch.commit();
   };
-
-  const togglePause = () => setIsRunning(p => !p);
-  const adjustTime = (s: number) => setElapsedTime(p => Math.max(0, p + s));
 
   // Flip both cues in a single atomic batch so the real-time listener never
   // observes an in-between state with no live cue (which flashed "No cue live").
@@ -321,7 +321,7 @@ function AdminPage({ projects }: AdminPageProps) {
         </div>
 
         <div className="adm-topbar-center">
-          {isLive ? (
+          {isOnAir ? (
             <div className="adm-on-air">
               <span className="adm-on-air-dot" />
               ON AIR
@@ -353,8 +353,8 @@ function AdminPage({ projects }: AdminPageProps) {
           <div className="adm-module">
             <div className="adm-module-label">SHOW TIMER</div>
             <div className="adm-module-body">
-              <div className={`adm-big-timer ${isRunning ? 'adm-big-timer--running' : ''}`}>
-                {fmtElapsed(elapsedTime)}
+              <div className={`adm-big-timer ${isOnAir ? 'adm-big-timer--running' : ''}`}>
+                {fmtElapsed(showElapsedSecs)}
               </div>
               <div className="adm-cue-progress-label">
                 {liveCue ? `${liveCue.cueNumber} of ${sorted.length} — ${liveCue.title}` : 'No cue live'}
@@ -367,39 +367,25 @@ function AdminPage({ projects }: AdminPageProps) {
             </div>
           </div>
 
-          {/* TRANSPORT */}
-          <div className="adm-module">
-            <div className="adm-module-label">TRANSPORT</div>
-            <div className="adm-module-body">
-              {!isLive ? (
-                <button className="adm-go-live-btn" onClick={toggleLive}>
-                  <span className="adm-go-dot" />
-                  GO LIVE
-                </button>
-              ) : (
-                <div className="adm-transport-row">
-                  <button className="adm-transport-btn" onClick={() => adjustTime(-10)}>−10s</button>
-                  <button className={`adm-transport-btn adm-transport-btn--play ${isRunning ? 'adm-transport-btn--pause' : ''}`} onClick={togglePause}>
-                    {isRunning ? <IconPause size={18} /> : <IconPlay size={18} />}
-                  </button>
-                  <button className="adm-transport-btn" onClick={() => adjustTime(10)}>+10s</button>
-                </div>
-              )}
-            </div>
-          </div>
-
           {/* CUE CONTROL */}
           <div className="adm-module">
             <div className="adm-module-label">CUE CONTROL</div>
             <div className="adm-module-body">
-              <div className="adm-cue-nav-row">
-                <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={liveIdx <= 0}>
-                  <IconChevronLeft size={15} /> PREV
+              {!isOnAir ? (
+                <button className="adm-go-live-btn adm-go-live-btn--cue" onClick={goLive} disabled={sorted.length === 0}>
+                  <span className="adm-go-dot" />
+                  GO LIVE
                 </button>
-                <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={liveIdx >= sorted.length - 1}>
-                  NEXT <IconChevronRight size={15} />
-                </button>
-              </div>
+              ) : (
+                <div className="adm-cue-nav-row">
+                  <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={liveIdx <= 0}>
+                    <IconChevronLeft size={15} /> PREV
+                  </button>
+                  <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={liveIdx >= sorted.length - 1}>
+                    NEXT <IconChevronRight size={15} />
+                  </button>
+                </div>
+              )}
 
               {liveCue && (
                 <div className="adm-live-readout">

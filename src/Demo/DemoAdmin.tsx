@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IconPlay, IconPause, IconChevronLeft, IconChevronRight, IconMegaphone, IconEdit, IconX } from "../Components/Icons/Icons";
+import { IconChevronLeft, IconChevronRight, IconMegaphone, IconEdit, IconX } from "../Components/Icons/Icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../Hooks/usePageTitle";
 import { DemoBanner } from "./DemoBanner";
@@ -54,9 +54,8 @@ function DemoAdmin() {
   const fields = DEMO_FIELDS;
 
   const [cues, setCues] = useState<Cue[]>(() => makeDemoCues());
-  const [isLive, setIsLive] = useState(true);
-  const [isRunning, setIsRunning] = useState(true);
-  const [elapsedTime, setElapsedTime] = useState(0);
+  // The demo opens mid-show, so the show timer starts counting on page load.
+  const [showStartedAt, setShowStartedAt] = useState(() => Date.now());
   const [now, setNow] = useState(new Date());
   const [urlCopied, setUrlCopied] = useState(false);
   const [broadcastInput, setBroadcastInput] = useState("");
@@ -75,11 +74,6 @@ function DemoAdmin() {
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
-    if (!isRunning) return;
-    const id = setInterval(() => setElapsedTime((p) => p + 1), 1000);
-    return () => clearInterval(id);
-  }, [isRunning]);
-  useEffect(() => {
     if (liveCardRef.current && scrollRef.current) {
       const card = liveCardRef.current; const container = scrollRef.current;
       container.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - container.offsetWidth / 2, behavior: "smooth" });
@@ -89,6 +83,8 @@ function DemoAdmin() {
   const sorted = [...cues].sort((a, b) => a.cueNumber - b.cueNumber);
   const liveIdx = sorted.findIndex((c) => c.isLive);
   const liveCue = liveIdx >= 0 ? sorted[liveIdx] : null;
+  const isOnAir = liveIdx >= 0;
+  const showElapsedSecs = isOnAir ? Math.max(0, Math.floor((now.getTime() - showStartedAt) / 1000)) : 0;
   const nextCue = liveIdx >= 0 ? sorted[liveIdx + 1] : sorted[0];
   const globalDrift = liveCue ? getDriftMinutes(liveCue) : null;
   const ns = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
@@ -107,9 +103,7 @@ function DemoAdmin() {
         : { ...c, isLive: false });
     });
   };
-  const toggleLive = () => { setIsLive(true); setIsRunning(true); setLiveAt(0); };
-  const togglePause = () => setIsRunning((p) => !p);
-  const adjustTime = (s: number) => setElapsedTime((p) => Math.max(0, p + s));
+  const goLive = () => { setShowStartedAt(Date.now()); setLiveAt(0); };
   const handleNextCue = () => { if (liveIdx >= 0 && liveIdx < sorted.length - 1) setLiveAt(liveIdx + 1); };
   const handlePrevCue = () => { if (liveIdx > 0) setLiveAt(liveIdx - 1); };
 
@@ -160,7 +154,7 @@ function DemoAdmin() {
             </span>
           </div>
           <div className="adm-topbar-center">
-            {isLive ? (
+            {isOnAir ? (
               <div className="adm-on-air"><span className="adm-on-air-dot" />ON AIR</div>
             ) : (
               <div className="adm-standby">STANDBY</div>
@@ -183,7 +177,7 @@ function DemoAdmin() {
             <div className="adm-module">
               <div className="adm-module-label">SHOW TIMER</div>
               <div className="adm-module-body">
-                <div className={`adm-big-timer ${isRunning ? "adm-big-timer--running" : ""}`}>{fmtElapsed(elapsedTime)}</div>
+                <div className={`adm-big-timer ${isOnAir ? "adm-big-timer--running" : ""}`}>{fmtElapsed(showElapsedSecs)}</div>
                 <div className="adm-cue-progress-label">
                   {liveCue ? `${liveCue.cueNumber} of ${sorted.length} — ${liveCue.title}` : "No cue live"}
                 </div>
@@ -192,27 +186,16 @@ function DemoAdmin() {
             </div>
 
             <div className="adm-module">
-              <div className="adm-module-label">TRANSPORT</div>
-              <div className="adm-module-body">
-                {!isLive ? (
-                  <button className="adm-go-live-btn" onClick={toggleLive}><span className="adm-go-dot" />GO LIVE</button>
-                ) : (
-                  <div className="adm-transport-row">
-                    <button className="adm-transport-btn" onClick={() => adjustTime(-10)}>−10s</button>
-                    <button className={`adm-transport-btn adm-transport-btn--play ${isRunning ? "adm-transport-btn--pause" : ""}`} onClick={togglePause}>{isRunning ? <IconPause size={18} /> : <IconPlay size={18} />}</button>
-                    <button className="adm-transport-btn" onClick={() => adjustTime(10)}>+10s</button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="adm-module">
               <div className="adm-module-label">CUE CONTROL</div>
               <div className="adm-module-body">
-                <div className="adm-cue-nav-row">
-                  <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={liveIdx <= 0}><IconChevronLeft size={15} /> PREV</button>
-                  <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={liveIdx >= sorted.length - 1}>NEXT <IconChevronRight size={15} /></button>
-                </div>
+                {!isOnAir ? (
+                  <button className="adm-go-live-btn adm-go-live-btn--cue" onClick={goLive}><span className="adm-go-dot" />GO LIVE</button>
+                ) : (
+                  <div className="adm-cue-nav-row">
+                    <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={liveIdx <= 0}><IconChevronLeft size={15} /> PREV</button>
+                    <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={liveIdx >= sorted.length - 1}>NEXT <IconChevronRight size={15} /></button>
+                  </div>
+                )}
                 {liveCue && (
                   <div className="adm-live-readout">
                     <div className="adm-readout-row"><span className="adm-readout-key">NOW</span><span className="adm-readout-val">{liveCue.cueNumber}. {liveCue.title}</span></div>
