@@ -4,8 +4,10 @@ import * as XLSX from 'xlsx';
 import { CustomField } from '../../Interfaces/CustomField/CustomField';
 import {
   SheetData, MapTarget, ParsedCue,
-  autoMapColumns, buildCues, cueIssues, gridToSheet, makeFieldId, parsePastedText, parseTimeOfDay,
+  autoMapColumns, buildCues, cueIssues, cueLengthMinutes, formatTime12, gridToSheet, makeFieldId,
+  normalizeCueTimes, parsePastedText, worksheetToGrid,
 } from './importParsing';
+import { formatDuration } from './cueTiming';
 
 // Spreadsheet-import wizard: confirm cue fields → upload → map columns →
 // review → import. Entirely deterministic — headers are auto-matched to cue
@@ -35,7 +37,7 @@ function encodeTarget(t: MapTarget): string {
   return 'new';
 }
 
-const UNIQUE_TARGETS = new Set(['title', 'startTime', 'endTime', 'duration']);
+const UNIQUE_TARGETS = new Set(['title', 'startTime', 'endTime', 'duration', 'offset']);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -122,11 +124,11 @@ export function ImportWizard({
         return;
       }
       const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: 'array' });
+      // cellNF keeps each cell's number format, so time cells can be read
+      // from their exact value rather than their (sometimes misleading) text.
+      const workbook = XLSX.read(buffer, { type: 'array', cellNF: true });
       const sheets = workbook.SheetNames.map((name) => {
-        // raw:false renders cells as displayed text, so Excel time cells arrive
-        // as "6:30 PM" instead of day-fraction serial numbers.
-        const grid: string[][] = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '', blankrows: false });
+        const grid = worksheetToGrid(workbook.Sheets[name]);
         return { name, data: gridToSheet(grid) };
       }).filter((x): x is { name: string; data: SheetData } => x.data !== null);
       if (sheets.length === 0) {
@@ -210,7 +212,7 @@ export function ImportWizard({
     setTargets((prev) => prev.map((t, i) => (i === col ? { newField: label } : t)));
   };
 
-  const startMapped = targets.some((t) => t === 'startTime');
+  const startMapped = targets.some((t) => t === 'startTime' || t === 'offset');
   const endMapped = targets.some((t) => t === 'endTime' || t === 'duration');
 
   const startAnchor = defaultStartTime ?? projectStartTime;
@@ -227,7 +229,9 @@ export function ImportWizard({
       setError('No data rows found with the current mapping.');
       return;
     }
-    setParsedCues(result.cues);
+    // Show times the way the rest of LiveCue does ("6:30 PM"), so a wrong
+    // AM/PM is easy to spot before importing.
+    setParsedCues(result.cues.map((c) => ({ ...c, startTime: formatTime12(c.startTime), endTime: formatTime12(c.endTime) })));
     setNewFields(result.newFields);
     setError('');
     setStage('review');
@@ -244,6 +248,7 @@ export function ImportWizard({
       } else if (field === 'startTime' || field === 'endTime') {
         cue[field] = value;
         cue.inferred = (cue.inferred || []).filter((k) => k !== field);
+        cue.meridiem = (cue.meridiem || []).filter((k) => k !== field);
       } else {
         cue.fieldValues = { ...cue.fieldValues, [field]: value };
       }
@@ -284,12 +289,9 @@ export function ImportWizard({
     if (issueCount > 0 || parsedCues.length === 0) return;
     setStage('importing');
     try {
-      // Normalize any hand-edited times ("6:40 PM" → "18:40") before writing.
-      const normalized = parsedCues.map((c) => ({
-        ...c,
-        startTime: parseTimeOfDay(c.startTime) ?? c.startTime,
-        endTime: parseTimeOfDay(c.endTime) ?? c.endTime,
-      }));
+      // Back to 24-hour "HH:MM" ("6:40 PM" → "18:40"); a hand-typed time
+      // without AM/PM is read from the cues around it.
+      const normalized = normalizeCueTimes(parsedCues);
       // Fields added in step 1 + fields created in the map step, plus any
       // step-1 removals — all applied together with the cues.
       await onImport(normalized, [...addedFields, ...newFields], removedFieldIds);
@@ -508,7 +510,8 @@ export function ImportWizard({
                             <option value="title">Title</option>
                             <option value="startTime">Start time</option>
                             <option value="endTime">End time</option>
-                            <option value="duration">Duration (minutes)</option>
+                            <option value="duration">Duration</option>
+                            <option value="offset">Time from show start</option>
                             {workingFields.map((f) => (
                               <option key={f.id} value={`field:${f.id}`}>{f.label}</option>
                             ))}
@@ -549,8 +552,8 @@ export function ImportWizard({
                     <button className="imp-link-btn" onClick={removeProblemRows}>Remove {issueCount === 1 ? 'that row' : 'those rows'}</button>
                   </>
                 )}
-                {parsedCues.some((c) => c.inferred?.length) && (
-                  <span className="imp-hint-chip">Times in italics were filled in automatically</span>
+                {parsedCues.some((c) => c.inferred?.length || c.meridiem?.length) && (
+                  <span className="imp-hint-chip">Times in italics were filled in or read as AM/PM automatically — hover one to see why</span>
                 )}
                 {newFields.length > 0 && (
                   <span className="ai-new-fields-badge">
@@ -589,6 +592,7 @@ export function ImportWizard({
                     <th>Title</th>
                     <th>Start</th>
                     <th>End</th>
+                    <th>Length</th>
                     {allFields.map((f) => <th key={f.id}>{f.label}</th>)}
                   </tr>
                 </thead>
@@ -603,17 +607,23 @@ export function ImportWizard({
                         <input className="ai-cell-input" value={cue.title} aria-label={`Row ${i + 1} title`} placeholder="Untitled cue"
                           onChange={(e) => handleCellEdit(i, 'title', e.target.value)} />
                       </td>
-                      <td>
-                        <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('start')) ? ' imp-cell-bad' : ''}${cue.inferred?.includes('startTime') ? ' imp-cell-auto' : ''}`}
-                          value={cue.startTime} placeholder="e.g. 18:30 or 6:30 PM" aria-label={`Row ${i + 1} start time`}
-                          title={cue.inferred?.includes('startTime') ? 'Filled in from the previous cue’s end' : undefined}
-                          onChange={(e) => handleCellEdit(i, 'startTime', e.target.value)} />
-                      </td>
-                      <td>
-                        <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes('end')) ? ' imp-cell-bad' : ''}${cue.inferred?.includes('endTime') ? ' imp-cell-auto' : ''}`}
-                          value={cue.endTime} placeholder="e.g. 18:45 or 6:45 PM" aria-label={`Row ${i + 1} end time`}
-                          title={cue.inferred?.includes('endTime') ? 'Filled in from the next cue’s start or the duration' : undefined}
-                          onChange={(e) => handleCellEdit(i, 'endTime', e.target.value)} />
+                      {(['startTime', 'endTime'] as const).map((key) => {
+                        const word = key === 'startTime' ? 'start' : 'end';
+                        const auto = cue.inferred?.includes(key) || cue.meridiem?.includes(key);
+                        const why = cue.inferred?.includes(key)
+                          ? (key === 'startTime' ? 'Filled in from the previous cue’s end or the time from show start' : 'Filled in from the next cue’s start or the duration')
+                          : cue.meridiem?.includes(key) ? 'The sheet didn’t say AM or PM — read from the times around it' : undefined;
+                        return (
+                          <td key={key}>
+                            <input className={`ai-cell-input ai-cell-time${rowIssues[i].some((r) => r.toLowerCase().includes(word)) ? ' imp-cell-bad' : ''}${auto ? ' imp-cell-auto' : ''}`}
+                              value={cue[key]} placeholder={key === 'startTime' ? 'e.g. 6:30 PM' : 'e.g. 6:45 PM'} aria-label={`Row ${i + 1} ${word} time`}
+                              title={why}
+                              onChange={(e) => handleCellEdit(i, key, e.target.value)} />
+                          </td>
+                        );
+                      })}
+                      <td className="imp-cell-length">
+                        {(() => { const m = cueLengthMinutes(cue); return m === null ? '—' : formatDuration(m); })()}
                       </td>
                       {allFields.map((f) => (
                         <td key={f.id}>

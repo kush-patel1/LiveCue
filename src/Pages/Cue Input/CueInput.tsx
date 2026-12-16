@@ -741,9 +741,9 @@ function CueInput({ projects }: CueInputProps) {
   // Writes the cue count (and, when the first cue's start was set on purpose,
   // the show's start) back to the project doc so the home page card matches.
   // Reorders and deletes pass updateStart: false — they never move the show.
-  const syncProjectMeta = (updatedCues: Cue[], { updateStart = true } = {}) => {
+  const syncProjectMeta = (updatedCues: Cue[], { updateStart = true, end }: { updateStart?: boolean; end?: Date } = {}) => {
     if (!projectId) return;
-    const times = updateStart && updatedCues.length > 0 ? showTimesFor(new Date(updatedCues[0].startTime)) : null;
+    const times = updateStart && updatedCues.length > 0 ? showTimesFor(new Date(updatedCues[0].startTime), end) : null;
     if (times) setProject((prev) => (prev ? { ...prev, ...times } : prev));
     updateDoc(doc(db, 'projects', projectId), {
       cueAmount: updatedCues.length,
@@ -1068,7 +1068,10 @@ function CueInput({ projects }: CueInputProps) {
     }
     const all = [...cues, ...created];
     setCues(all);
-    syncProjectMeta(all, { updateStart: cues.length === 0 });
+    // A sheet imported into an empty project sets the show's start and end
+    // to the sheet's first start and last end, so they match what was imported.
+    const lastEnd = created.length > 0 ? new Date(Math.max(...created.map((c) => new Date(c.endTime).getTime()))) : undefined;
+    syncProjectMeta(all, { updateStart: cues.length === 0, end: cues.length === 0 ? lastEnd : undefined });
   };
 
   if (projectMissing) {
