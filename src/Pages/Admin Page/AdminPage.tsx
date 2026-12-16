@@ -196,14 +196,8 @@ function AdminPage({ projects }: AdminPageProps) {
   const [fields, setFields] = useState<CustomField[]>(DEFAULT_FIELDS);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(new Date());
-  const [openedAtMs] = useState(() => {
-    const key = `lc_admin_opened_${projectId}`;
-    const saved = Number(sessionStorage.getItem(key));
-    if (saved > 0) return saved;
-    const t = Date.now();
-    sessionStorage.setItem(key, String(t));
-    return t;
-  });
+  // Show timer counts from when this page loaded, so a refresh resets it to 0.
+  const [openedAtMs] = useState(() => Date.now());
   const [urlCopied, setUrlCopied] = useState(false);
   const [shareEnabled, setShareEnabled] = useState(true);
   const [broadcastInput, setBroadcastInput] = useState('');
@@ -319,18 +313,7 @@ function AdminPage({ projects }: AdminPageProps) {
   const globalDrift = liveIdx >= 0 ? driftMinutes(sorted, liveIdx, now.getTime()) : null;
   const isOnAir = liveIdx >= 0;
 
-  // Show timer: runs from the moment the first cue went live, derived from
-  // Firestore so it survives reloads and matches on every device. It only
-  // ticks while a cue is live (stale start times from an earlier run are ignored).
-  const showStartIso = sorted[0]?.actualStartTime
-    ?? sorted.map(c => c.actualStartTime).filter((t): t is string => !!t).sort()[0];
-  // Runs from when the admin page was opened (kept across refreshes in this
-  // tab), or from when the show went live if that was earlier.
-  const timerStartMs = Math.min(
-    openedAtMs,
-    isOnAir && showStartIso ? new Date(showStartIso).getTime() : Infinity,
-  );
-  const showElapsedSecs = Math.max(0, Math.floor((now.getTime() - timerStartMs) / 1000));
+  const showElapsedSecs = Math.max(0, Math.floor((now.getTime() - openedAtMs) / 1000));
 
   const ns = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
