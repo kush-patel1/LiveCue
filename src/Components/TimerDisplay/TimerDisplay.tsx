@@ -42,7 +42,8 @@ export function TimerDisplay({ projectTitle, cues, broadcast }: TimerDisplayProp
   const sorted = [...cues].sort((a, b) => a.cueNumber - b.cueNumber);
   const liveIndex = sorted.findIndex((c) => c.isLive);
   const liveCue = liveIndex >= 0 ? sorted[liveIndex] : null;
-  const nextCue = liveIndex >= 0 ? sorted[liveIndex + 1] : sorted[0];
+  // Cues skipped from the admin page won't run, so they're never "next".
+  const nextCue = sorted.slice(liveIndex + 1).find((c) => !c.skipped);
 
   // Count down the cue's own duration from when it actually went live, so a
   // 25-minute cue starts at 25:00 and ticks down — independent of wall-clock

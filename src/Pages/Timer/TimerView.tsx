@@ -43,6 +43,7 @@ function TimerView() {
           isLive: data.isLive ?? false,
           fieldValues: data.fieldValues || {},
           actualStartTime: data.actualStartTime,
+          skipped: !!data.skipped,
         };
       }));
     });

@@ -132,6 +132,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
             return fv;
           })(),
           actualStartTime: data.actualStartTime,
+          skipped: !!data.skipped,
         };
       });
       setCues(updated);
@@ -159,9 +160,11 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
   const liveIndex = sorted.findIndex(c => c.isLive);
   const liveCue = liveIndex >= 0 ? sorted[liveIndex] : null;
   const ns = nowSecs(now);
+  // Cues skipped from the admin page won't run, so they're never "next".
   const nextCue = liveIndex >= 0
-    ? sorted[liveIndex + 1]
-    : sorted.find(c => timeOfDaySecs(c.startTime) > ns);
+    ? sorted.slice(liveIndex + 1).find(c => !c.skipped)
+    : sorted.find(c => !c.skipped && timeOfDaySecs(c.startTime) > ns);
+  const nextIndex = nextCue ? sorted.indexOf(nextCue) : -1;
 
   if (loading) return <LoadingScreen />;
 
@@ -169,11 +172,11 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
   const visibleFields = fields.filter(f => !hiddenFields.has(f.id));
 
   function cardVariant(index: number): 'past' | 'live' | 'next' | 'future' {
-    if (liveIndex < 0) return index === 0 ? 'next' : 'future';
+    if (liveIndex < 0) return index === nextIndex ? 'next' : 'future';
     const diff = index - liveIndex;
     if (diff < 0) return 'past';
     if (diff === 0) return 'live';
-    if (diff === 1) return 'next';
+    if (index === nextIndex) return 'next';
     return 'future';
   }
 
@@ -262,7 +265,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
             <div
               key={cue.id}
               ref={cue.isLive ? liveCardRef : undefined}
-              className={`lcs-card lcs-card--${variant}`}
+              className={`lcs-card lcs-card--${variant}${cue.skipped ? ' lcs-card--skipped' : ''}`}
             >
               {/* Card header */}
               <div className="lcs-card-head">
@@ -270,6 +273,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
                   {cue.cueNumber}
                 </span>
                 <span className="lcs-card-title">{cue.title}</span>
+                {cue.skipped && <span className="lcs-skipped-badge">Skipped</span>}
               </div>
 
               {/* Times row */}

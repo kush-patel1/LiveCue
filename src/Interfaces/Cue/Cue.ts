@@ -8,4 +8,5 @@ export interface Cue {
   isLive: boolean;
   fieldValues: Record<string, string>;
   actualStartTime?: string; // set when cue goes live — used for drift calculation
+  skipped?: boolean; // dropped from the running show from the admin page; kept so it can be restored
 }

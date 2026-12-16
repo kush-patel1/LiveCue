@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { IconPrinter, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX } from "../../Components/Icons/Icons";
+import { MutableRefObject, ReactNode, useEffect, useRef, useState } from "react";
+import { IconPrinter, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX, IconPlus, IconUndo, IconSkip, IconGrip } from "../../Components/Icons/Icons";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import { useNavigate, useParams } from "react-router-dom";
 import "./AdminPage.css";
@@ -9,6 +9,75 @@ import { CustomField, DEFAULT_FIELDS } from "../../Interfaces/CustomField/Custom
 import { db, collection, getDocs, query, where, updateDoc, doc, onSnapshot, writeBatch } from "../../Backend/firebase";
 import { LoadingScreen } from "../../Components/LoadingScreen/LoadingScreen";
 import { PrintableCueSheet } from "../../Components/PrintableCueSheet/PrintableCueSheet";
+import { usePlan } from "../../Hooks/usePlan";
+import {
+  DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, Modifier,
+} from "@dnd-kit/core";
+import { SortableContext, horizontalListSortingStrategy, useSortable, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { parseDuration, formatDuration, durationMs } from "../Cue Input/cueTiming";
+import {
+  moveCue, nudge, setDuration, toggleSkip, insertAfter, setTitle, setField,
+  diffSheets, isEmptyChange, undoEntryFor, applyUndo, nextActiveIndex, prevActiveIndex,
+  SheetChange, UndoEntry,
+} from "./liveEdits";
+
+// Cards only slide left and right while dragging.
+const lockToHorizontalAxis: Modifier = ({ transform }) => ({ ...transform, y: 0 });
+
+const NEW_CUE_MINUTES = 5;
+const UNDO_LIMIT = 30;
+
+type InlineKind = 'title' | 'duration' | `field:${string}`;
+
+// A runway card that can be dragged by its grip when `draggable` is set.
+function SortableCard({ id, draggable, className, cardRef, children }: {
+  id: string; draggable: boolean; className: string;
+  cardRef?: MutableRefObject<HTMLDivElement | null>;
+  children: (handle: Record<string, any> | null) => ReactNode; // eslint-disable-line @typescript-eslint/no-explicit-any
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id, disabled: !draggable });
+  return (
+    <div
+      ref={(node) => { setNodeRef(node); if (cardRef) cardRef.current = node; }}
+      className={`${className}${isDragging ? ' adm-card--dragging' : ''}`}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+    >
+      {children(draggable ? { ...attributes, ...listeners } : null)}
+    </div>
+  );
+}
+
+// Text box shown in place of a value while it's being edited. Enter or
+// leaving the box saves; Escape cancels.
+function InlineInput({ value, onChange, onSave, onCancel, className, placeholder, ariaLabel }: {
+  value: string; onChange: (v: string) => void; onSave: () => void; onCancel: () => void;
+  className?: string; placeholder?: string; ariaLabel: string;
+}) {
+  const done = useRef(false);
+  const finish = (save: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    if (save) onSave(); else onCancel();
+  };
+  return (
+    <input
+      className={`adm-inline-input ${className || ''}`}
+      value={value}
+      autoFocus
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      }}
+      onBlur={() => finish(true)}
+    />
+  );
+}
 
 interface AdminPageProps {
   projects: Project[];
@@ -59,6 +128,7 @@ function mapCue(data: any, id: string): Cue {
     isLive: data.isLive ?? false,
     fieldValues,
     actualStartTime: data.actualStartTime,
+    skipped: !!data.skipped,
   };
 }
 
@@ -120,10 +190,23 @@ function AdminPage({ projects }: AdminPageProps) {
   const [editForm, setEditForm] = useState<{ title: string; startTime: string; endTime: string; fieldValues: Record<string,string> }>({
     title: '', startTime: '', endTime: '', fieldValues: {},
   });
-  const liveCardRef = useRef<HTMLDivElement>(null);
+  const liveCardRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const shareUrl = `https://live-cue.com/#/LiveCueSheet/${projectId}`;
+
+  // Live editing (owner/editor only; operators can run cues but not change them).
+  const uid = (JSON.parse(sessionStorage.getItem('CURRENT_USER') || 'null'))?.id ?? null;
+  const { canEdit, canAddCue, canDragReorder } = usePlan(uid);
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [toast, setToast] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [inline, setInline] = useState<{ id: string; kind: InlineKind; value: string } | null>(null);
+  const [dragPreview, setDragPreview] = useState<Map<string, string> | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   // Initial load + project metadata
   useEffect(() => {
@@ -159,7 +242,9 @@ function AdminPage({ projects }: AdminPageProps) {
     return () => clearInterval(id);
   }, []);
 
-  // Auto-scroll live card to center
+  const liveCueId = cues.find(c => c.isLive)?.id;
+
+  // Auto-scroll live card to center when the show moves on
   useEffect(() => {
     if (liveCardRef.current && scrollRef.current) {
       const card = liveCardRef.current;
@@ -169,12 +254,19 @@ function AdminPage({ projects }: AdminPageProps) {
         behavior: 'smooth',
       });
     }
-  }, [cues]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveCueId, loading]);
 
   const sorted = [...cues].sort((a, b) => a.cueNumber - b.cueNumber);
   const liveIdx = sorted.findIndex(c => c.isLive);
   const liveCue = liveIdx >= 0 ? sorted[liveIdx] : null;
-  const nextCue = liveIdx >= 0 ? sorted[liveIdx + 1] : sorted[0];
+  // Skipped cues are passed over by Next and never count as "next up".
+  const nextIdx = nextActiveIndex(sorted, liveIdx);
+  const prevIdx = liveIdx >= 0 ? prevActiveIndex(sorted, liveIdx) : -1;
+  const nextCue = nextIdx >= 0 ? sorted[nextIdx] : undefined;
+  const activeCount = sorted.filter(c => !c.skipped).length;
+  const sortedRef = useRef(sorted);
+  sortedRef.current = sorted;
   const globalDrift = liveIdx >= 0 ? driftMinutes(sorted, liveIdx, now.getTime()) : null;
   const isOnAir = liveIdx >= 0;
 
@@ -205,10 +297,11 @@ function AdminPage({ projects }: AdminPageProps) {
 
   // Put the first cue live; its actualStartTime is what starts the show timer.
   const goLive = async () => {
-    if (!sorted[0]) return;
+    const first = nextActiveIndex(sorted, -1);
+    if (first < 0) return;
     const batch = writeBatch(db);
     sorted.forEach((c, i) => {
-      if (i === 0) batch.update(doc(db, 'cues', c.id), { isLive: true, actualStartTime: new Date().toISOString() });
+      if (i === first) batch.update(doc(db, 'cues', c.id), { isLive: true, actualStartTime: new Date().toISOString() });
       else if (c.isLive) batch.update(doc(db, 'cues', c.id), { isLive: false });
     });
     await batch.commit();
@@ -217,8 +310,8 @@ function AdminPage({ projects }: AdminPageProps) {
   // Flip both cues in a single atomic batch so the real-time listener never
   // observes an in-between state with no live cue (which flashed "No cue live").
   const handleNextCue = async () => {
-    if (liveIdx === -1 || liveIdx >= sorted.length - 1) return;
-    const next = sorted[liveIdx + 1];
+    if (liveIdx === -1 || nextIdx < 0) return;
+    const next = sorted[nextIdx];
     const batch = writeBatch(db);
     batch.update(doc(db, 'cues', sorted[liveIdx].id), { isLive: false });
     batch.update(doc(db, 'cues', next.id), { isLive: true, actualStartTime: new Date().toISOString() });
@@ -226,10 +319,10 @@ function AdminPage({ projects }: AdminPageProps) {
   };
 
   const handlePrevCue = async () => {
-    if (liveIdx <= 0) return;
+    if (prevIdx < 0) return;
     const batch = writeBatch(db);
     batch.update(doc(db, 'cues', sorted[liveIdx].id), { isLive: false });
-    batch.update(doc(db, 'cues', sorted[liveIdx - 1].id), { isLive: true });
+    batch.update(doc(db, 'cues', sorted[prevIdx].id), { isLive: true });
     await batch.commit();
   };
 
@@ -245,13 +338,154 @@ function AdminPage({ projects }: AdminPageProps) {
 
   const saveEdit = async () => {
     if (!editingCue) return;
-    await updateDoc(doc(db, 'cues', editingCue.id), {
+    const idx = sorted.findIndex(c => c.id === editingCue.id);
+    if (idx < 0) { setEditingCue(null); return; }
+    const next = [...sorted];
+    next[idx] = {
+      ...sorted[idx],
       title: editForm.title,
       startTime: applyTimeInput(editingCue.startTime, editForm.startTime),
       endTime: applyTimeInput(editingCue.endTime, editForm.endTime),
       fieldValues: editForm.fieldValues,
-    });
+    };
     setEditingCue(null);
+    await commit(`Edited cue ${sorted[idx].cueNumber}`, next);
+  };
+
+  // ── Live edits ──────────────────────────────────────────────────────────
+  // Every change is applied on screen at once, written in one batch (viewers'
+  // live sheets update from the same Firestore listener), and can be undone.
+
+  const flash = (text: string, opts: { error?: boolean; undo?: boolean } = {}) => {
+    setToast({ text, ...opts });
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), opts.error ? 6000 : 5000);
+  };
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  const writeChange = async (change: SheetChange) => {
+    const batch = writeBatch(db);
+    change.creates.forEach(c => batch.set(doc(db, 'cues', c.id), {
+      cueNumber: c.cueNumber, title: c.title, startTime: c.startTime, endTime: c.endTime,
+      projectRef: c.projectRef ?? projectId, isLive: false, fieldValues: c.fieldValues || {}, skipped: !!c.skipped,
+    }));
+    change.updates.forEach(u => batch.update(doc(db, 'cues', u.id), u.patch));
+    change.deletes.forEach(id => batch.delete(doc(db, 'cues', id)));
+    await batch.commit();
+  };
+
+  const commit = async (label: string, next: Cue[]) => {
+    if (!canEdit) return;
+    const before = sortedRef.current;
+    const change = diffSheets(before, next);
+    if (isEmptyChange(change)) return;
+    setCues(next);
+    try {
+      await writeChange(change);
+      setUndoStack(s => [...s.slice(-(UNDO_LIMIT - 1)), undoEntryFor(label, before, change)]);
+      flash(label, { undo: true });
+    } catch (err) {
+      console.error(err);
+      setCues(before);
+      flash('Couldn’t save that change. Check your connection and try again.', { error: true });
+    }
+  };
+
+  const undo = async () => {
+    const entry = undoStack[undoStack.length - 1];
+    if (!entry || !canEdit) return;
+    const before = sortedRef.current;
+    const next = applyUndo(before, entry);
+    const change = diffSheets(before, next);
+    setUndoStack(s => s.slice(0, -1));
+    if (isEmptyChange(change)) { flash(`Undid: ${entry.label}`); return; }
+    setCues(next);
+    try {
+      await writeChange(change);
+      flash(`Undid: ${entry.label}`);
+    } catch (err) {
+      console.error(err);
+      setCues(before);
+      setUndoStack(s => [...s, entry]);
+      flash('Couldn’t undo. Check your connection and try again.', { error: true });
+    }
+  };
+
+  // Cmd/Ctrl+Z undoes the last live change (but not while typing).
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      undoRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const cueName = (c: Cue) => c.title ? `“${c.title}”` : `cue ${c.cueNumber}`;
+
+  const handleNudge = (index: number, delta: number) => {
+    const c = sorted[index];
+    commit(`${delta > 0 ? 'Added' : 'Took'} ${Math.abs(delta)} min ${delta > 0 ? 'to' : 'off'} ${cueName(c)}`, nudge(sorted, index, delta));
+  };
+
+  const handleSkip = (index: number) => {
+    const c = sorted[index];
+    commit(`${c.skipped ? 'Restored' : 'Skipped'} ${cueName(c)}`, toggleSkip(sorted, index));
+  };
+
+  const handleInsert = (index: number) => {
+    if (!canAddCue(sorted.length)) { flash('Your plan’s cue limit is reached. Upgrade to add more cues.', { error: true }); return; }
+    const id = doc(collection(db, 'cues')).id;
+    const next = insertAfter(sorted, index, { id, title: 'New cue', minutes: NEW_CUE_MINUTES, projectRef: projectId });
+    const label = index >= 0 ? `Added a cue after ${cueName(sorted[index])}` : 'Added a cue at the top';
+    commit(label, next).then(() => setInline({ id, kind: 'title', value: 'New cue' }));
+  };
+
+  const startInline = (cue: Cue, kind: InlineKind) => {
+    if (!canEdit) return;
+    const value = kind === 'title' ? cue.title
+      : kind === 'duration' ? formatDuration(durationMs(cue) / 60000)
+      : (cue.fieldValues[kind.slice(6)] || '');
+    setInline({ id: cue.id, kind, value });
+  };
+
+  const saveInline = () => {
+    if (!inline) return;
+    const { id, kind, value } = inline;
+    setInline(null);
+    const index = sorted.findIndex(c => c.id === id);
+    if (index < 0) return;
+    const c = sorted[index];
+    if (kind === 'title') {
+      commit(`Renamed cue ${c.cueNumber}`, setTitle(sorted, index, value.trim()));
+    } else if (kind === 'duration') {
+      const mins = parseDuration(value);
+      if (mins == null || mins <= 0) { flash('Couldn’t read that length. Try 5, 1:30 or 1h 30m.', { error: true }); return; }
+      commit(`${cueName(c)} now runs ${formatDuration(mins)}`, setDuration(sorted, index, mins));
+    } else {
+      const fieldId = kind.slice(6);
+      const label = fields.find(f => f.id === fieldId)?.label || 'field';
+      commit(`Updated ${label} on cue ${c.cueNumber}`, setField(sorted, index, fieldId, value.trim()));
+    }
+  };
+
+  const handleDragOver = ({ active, over }: DragOverEvent) => {
+    const next = over ? moveCue(sorted, String(active.id), String(over.id)) : null;
+    setDragPreview(next ? new Map(next.map(c => [c.id, c.startTime])) : null);
+  };
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragPreview(null);
+    if (!over || active.id === over.id) return;
+    const next = moveCue(sorted, String(active.id), String(over.id));
+    if (!next) return;
+    const moved = next.find(c => c.id === active.id)!;
+    commit(`Moved ${cueName(moved)} to #${moved.cueNumber}`, next);
   };
 
   const sendBroadcast = async () => {
@@ -291,12 +525,16 @@ function AdminPage({ projects }: AdminPageProps) {
     }
   };
 
+  // Upcoming cues can be dragged; the live cue and what's already run stay put.
+  const isDraggable = (index: number) => canEdit && canDragReorder() && index > liveIdx;
+
   function cardVariant(index: number): 'past' | 'live' | 'next' | 'future' {
-    if (liveIdx < 0) return index === 0 ? 'next' : 'future';
+    if (liveIdx < 0) return index === nextIdx ? 'next' : 'future';
     const diff = index - liveIdx;
     if (diff < 0) return 'past';
     if (diff === 0) return 'live';
-    if (diff === 1) return 'next';
+    if (sorted[index].skipped) return 'future';
+    if (index === nextIdx) return 'next';
     return 'future';
   }
 
@@ -378,13 +616,19 @@ function AdminPage({ projects }: AdminPageProps) {
                 </button>
               ) : (
                 <div className="adm-cue-nav-row">
-                  <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={liveIdx <= 0}>
+                  <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={prevIdx < 0}>
                     <IconChevronLeft size={15} /> PREV
                   </button>
-                  <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={liveIdx >= sorted.length - 1}>
+                  <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={nextIdx < 0}>
                     NEXT <IconChevronRight size={15} />
                   </button>
                 </div>
+              )}
+
+              {canEdit && isOnAir && (
+                <button className="adm-insert-now-btn" onClick={() => handleInsert(liveIdx)}>
+                  <IconPlus size={15} /> INSERT CUE AFTER CURRENT
+                </button>
               )}
 
               {liveCue && (
@@ -486,45 +730,132 @@ function AdminPage({ projects }: AdminPageProps) {
           {/* Runway label */}
           <div className="adm-runway-header">
             <span className="adm-runway-label">CUE RUNWAY</span>
-            <span className="adm-runway-count">{sorted.length} CUES</span>
+            <span className="adm-runway-count">
+              {sorted.length} CUES{activeCount < sorted.length ? ` · ${sorted.length - activeCount} SKIPPED` : ''}
+            </span>
+            {canEdit && (
+              <>
+                <span className="adm-runway-hint">Drag the grip to reorder · tap a title, length or field to edit</span>
+                <button
+                  className="adm-undo-btn"
+                  onClick={undo}
+                  disabled={undoStack.length === 0}
+                  title={undoStack.length ? `Undo: ${undoStack[undoStack.length - 1].label} (⌘Z / Ctrl+Z)` : 'Nothing to undo'}
+                >
+                  <IconUndo size={14} /> Undo
+                </button>
+              </>
+            )}
           </div>
 
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[lockToHorizontalAxis]}
+            onDragOver={handleDragOver}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setDragPreview(null)}
+          >
+          <SortableContext items={sorted.filter((_, i) => isDraggable(i)).map(c => c.id)} strategy={horizontalListSortingStrategy}>
           <div className="adm-runway" ref={scrollRef}>
             {sorted.map((cue, index) => {
               const variant = cardVariant(index);
               const drift = driftMinutes(sorted, index, now.getTime());
+              const isPast = variant === 'past';
+              const editable = canEdit && !isPast;
+              const editing = (kind: InlineKind) => inline?.id === cue.id && inline.kind === kind;
+              const inlineProps = (label: string) => ({
+                value: inline?.value ?? '',
+                onChange: (v: string) => setInline(i => (i ? { ...i, value: v } : i)),
+                onSave: saveInline,
+                onCancel: () => setInline(null),
+                ariaLabel: label,
+              });
+              const startShown = dragPreview?.get(cue.id) ?? cue.startTime;
+              const endShown = dragPreview?.has(cue.id)
+                ? new Date(new Date(startShown).getTime() + durationMs(cue)).toISOString()
+                : cue.endTime;
               return (
-                <div
+                <SortableCard
                   key={cue.id}
-                  ref={cue.isLive ? liveCardRef : undefined}
-                  className={`adm-card adm-card--${variant}`}
+                  id={cue.id}
+                  draggable={isDraggable(index)}
+                  cardRef={cue.isLive ? liveCardRef : undefined}
+                  className={`adm-card adm-card--${variant}${cue.skipped ? ' adm-card--skipped' : ''}`}
                 >
+                  {(handle) => (<>
                   {/* Status strip */}
                   <div className={`adm-card-strip adm-card-strip--${variant}`} />
 
                   {/* Card header */}
                   <div className="adm-card-head">
+                    {handle && (
+                      <button className="adm-card-grip" {...handle} title="Drag to reorder" aria-label={`Reorder cue ${cue.cueNumber}`}>
+                        <IconGrip size={15} />
+                      </button>
+                    )}
                     <span className={`adm-num adm-num--${variant}`}>{cue.cueNumber}</span>
                     <div className="adm-card-title-wrap">
-                      <span className="adm-card-title">{cue.title}</span>
+                      {editing('title') ? (
+                        <InlineInput {...inlineProps(`Title of cue ${cue.cueNumber}`)} className="adm-inline-input--title" placeholder="Cue title" />
+                      ) : editable ? (
+                        <button className="adm-card-title adm-editable" onClick={() => startInline(cue, 'title')} title="Rename">
+                          {cue.title || <span className="adm-f-empty">Untitled</span>}
+                        </button>
+                      ) : (
+                        <span className="adm-card-title">{cue.title}</span>
+                      )}
                       {variant === 'live' && <span className="adm-live-badge">● LIVE</span>}
                       {variant === 'next' && <span className="adm-next-badge">NEXT</span>}
+                      {cue.skipped && <span className="adm-skipped-badge">SKIPPED</span>}
                     </div>
                     {drift !== null && (
                       <span className={`adm-drift-pill adm-drift--${drift === 0 ? 'ok' : drift > 0 ? 'late' : 'early'}`}>
                         {drift === 0 ? '✓' : drift > 0 ? `+${drift}m` : `${drift}m`}
                       </span>
                     )}
-                    <button className="adm-card-edit-btn" onClick={() => openEditor(cue)} title="Edit cue" aria-label={`Edit cue ${cue.cueNumber}`}><IconEdit size={15} /></button>
+                    {canEdit && (
+                      <button className="adm-card-edit-btn" onClick={() => openEditor(cue)} title="Edit cue" aria-label={`Edit cue ${cue.cueNumber}`}><IconEdit size={15} /></button>
+                    )}
                   </div>
 
                   {/* Times */}
-                  <div className="adm-card-times">
-                    <span className="adm-mono adm-time-val">{fmtTime(cue.startTime)}</span>
+                  <div className={`adm-card-times${dragPreview?.has(cue.id) && startShown !== cue.startTime ? ' adm-card-times--preview' : ''}`}>
+                    <span className="adm-mono adm-time-val">{fmtTime(startShown)}</span>
                     <span className="adm-time-sep">→</span>
-                    <span className="adm-mono adm-time-val">{fmtTime(cue.endTime)}</span>
-                    <span className="adm-dur">{fmtDuration(cue.startTime, cue.endTime)}</span>
+                    <span className="adm-mono adm-time-val">{fmtTime(endShown)}</span>
+                    {editing('duration') ? (
+                      <InlineInput {...inlineProps(`Length of cue ${cue.cueNumber}`)} className="adm-inline-input--dur" placeholder="e.g. 1:30" />
+                    ) : editable && !cue.skipped ? (
+                      <button className="adm-dur adm-editable" onClick={() => startInline(cue, 'duration')} title="Change length (later cues move to match)">
+                        {fmtDuration(cue.startTime, cue.endTime)}
+                      </button>
+                    ) : (
+                      <span className="adm-dur">{fmtDuration(cue.startTime, cue.endTime)}</span>
+                    )}
                   </div>
+
+                  {/* Quick actions */}
+                  {editable && (
+                    <div className="adm-card-actions">
+                      {!cue.skipped && (
+                        <div className="adm-nudge" role="group" aria-label={`Change length of cue ${cue.cueNumber}`}>
+                          <button className="adm-act-btn" onClick={() => handleNudge(index, -1)} title="1 minute shorter (later cues move earlier)"
+                            disabled={durationMs(cue) <= 60000}>−1m</button>
+                          <button className="adm-act-btn" onClick={() => handleNudge(index, 1)} title="1 minute longer (later cues move later)">+1m</button>
+                        </div>
+                      )}
+                      {variant !== 'live' && (
+                        <button className={`adm-act-btn${cue.skipped ? ' adm-act-btn--restore' : ''}`} onClick={() => handleSkip(index)}
+                          title={cue.skipped ? 'Put this cue back in the show' : 'Skip this cue (later cues move up)'}>
+                          <IconSkip size={13} /> {cue.skipped ? 'Restore' : 'Skip'}
+                        </button>
+                      )}
+                      <button className="adm-act-btn adm-act-btn--add" onClick={() => handleInsert(index)} title="Insert a new cue right after this one" aria-label={`Insert a cue after cue ${cue.cueNumber}`}>
+                        <IconPlus size={13} />
+                      </button>
+                    </div>
+                  )}
 
                   {/* Live progress bar */}
                   {variant === 'live' && (
@@ -541,14 +872,26 @@ function AdminPage({ projects }: AdminPageProps) {
 
                   {/* Fields */}
                   <div className="adm-card-fields">
-                    {fields.map(f => (
-                      <div key={f.id} className="adm-field-row">
-                        <span className="adm-f-key">{f.label}</span>
-                        <span className="adm-f-val">{cue.fieldValues[f.id] || <span className="adm-f-empty">—</span>}</span>
-                      </div>
-                    ))}
+                    {fields.map(f => {
+                      const kind: InlineKind = `field:${f.id}`;
+                      return (
+                        <div key={f.id} className="adm-field-row">
+                          <span className="adm-f-key">{f.label}</span>
+                          {editing(kind) ? (
+                            <InlineInput {...inlineProps(`${f.label} for cue ${cue.cueNumber}`)} placeholder="—" />
+                          ) : editable ? (
+                            <button className="adm-f-val adm-editable" onClick={() => startInline(cue, kind)} title={`Edit ${f.label}`}>
+                              {cue.fieldValues[f.id] || <span className="adm-f-empty">—</span>}
+                            </button>
+                          ) : (
+                            <span className="adm-f-val">{cue.fieldValues[f.id] || <span className="adm-f-empty">—</span>}</span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
+                  </>)}
+                </SortableCard>
               );
             })}
 
@@ -556,6 +899,18 @@ function AdminPage({ projects }: AdminPageProps) {
               <div className="adm-empty">NO CUES LOADED</div>
             )}
           </div>
+          </SortableContext>
+          </DndContext>
+
+          {toast && (
+            <div className={`adm-toast${toast.error ? ' adm-toast--error' : ''}`} role="status" aria-live="polite">
+              <span>{toast.text}</span>
+              {toast.undo && undoStack.length > 0 && (
+                <button className="adm-toast-undo" onClick={() => { setToast(null); undo(); }}>Undo</button>
+              )}
+              <button className="adm-toast-close" onClick={() => setToast(null)} aria-label="Dismiss"><IconX size={14} /></button>
+            </div>
+          )}
         </div>
       </div>
       {/* ── Cue editor drawer ── */}
