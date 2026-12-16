@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { IconMegaphone, IconX, IconSettings } from "../../Components/Icons/Icons";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import { LoadingScreen } from "../../Components/LoadingScreen/LoadingScreen";
@@ -11,6 +11,8 @@ import { CustomField, DEFAULT_FIELDS } from "../../Interfaces/CustomField/Custom
 import { db, collection, query, where, onSnapshot, doc, auth } from "../../Backend/firebase";
 import { projectCalendarDate } from "../../utils/projectDate";
 import { LiveCueMini, useOutOfView } from "../../Components/LiveCueMini/LiveCueMini";
+import { useAuthReady, isPermissionDenied } from "../../Hooks/useAuthReady";
+import { PrivateSheet } from "../../Components/PrivateSheet/PrivateSheet";
 
 interface LiveCueSheetProps {
   projects: Project[];
@@ -60,7 +62,23 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
   const navigate = useNavigate();
   const { projectId } = useParams<{ projectId: string }>();
   const [cues, setCues] = useState<Cue[]>([]);
-  const [project, setProject] = useState<{ title: string; date: Date; fields: CustomField[] } | null>(null);
+  const [project, setProject] = useState<{ title: string; date: Date; fields: CustomField[]; shareEnabled: boolean } | null>(null);
+  // Access: wait for auth to restore before subscribing, and show the private
+  // state (dropping any data already on screen) when the rules refuse us —
+  // e.g. the owner turns the live link off while this page is open.
+  const { ready: authReady, uid } = useAuthReady();
+  const [denied, setDenied] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  // Keep the private screen up while rechecking; a successful project read clears it.
+  const retry = useCallback(() => setRetryKey(k => k + 1), []);
+  const onDenied = useCallback((err: unknown) => {
+    setLoading(false);
+    if (!isPermissionDenied(err)) return;
+    setDenied(true);
+    setCues([]);
+    setProject(null);
+    setBroadcast(null);
+  }, []);
   usePageTitle(project ? `${project.title} – Live` : "Live Cue Sheet");
   const [broadcast, setBroadcast] = useState<{ message: string; at: number } | null>(null);
   const [now, setNow] = useState(new Date());
@@ -88,9 +106,10 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
 
   // Real-time project listener — picks up broadcast messages instantly
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !authReady) return;
     return onSnapshot(doc(db, 'projects', projectId), snap => {
       if (!snap.exists()) return;
+      setDenied(false);
       const data = snap.data();
       // Project metadata
       const fromProps = projects.find(p => p.firebaseID === projectId);
@@ -98,6 +117,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
         title: data.title,
         date: projectCalendarDate(data.date?.toDate ? data.date.toDate() : (fromProps?.date ?? new Date())),
         fields: data.fields?.length ? data.fields : DEFAULT_FIELDS,
+        shareEnabled: data.shareEnabled !== false,
       });
       // Broadcast
       if (data.broadcastMessage && data.broadcastAt) {
@@ -105,12 +125,14 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
       } else {
         setBroadcast(null);
       }
-    });
-  }, [projectId, projects]);
+    }, onDenied);
+  }, [projectId, projects, authReady, uid, retryKey, onDenied]);
 
   // Real-time cues
   useEffect(() => {
-    if (!projectId) return;
+    // While denied, stay unsubscribed; the project listener's recheck decides
+    // when access is back.
+    if (!projectId || !authReady || denied) return;
     const q = query(collection(db, 'cues'), where('projectRef', '==', projectId));
     return onSnapshot(q, snap => {
       setLoading(false);
@@ -138,8 +160,8 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
         };
       });
       setCues(updated);
-    });
-  }, [projectId]);
+    }, onDenied);
+  }, [projectId, authReady, uid, denied, onDenied]);
 
   // Live clock
   useEffect(() => {
@@ -184,6 +206,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
     ? Math.max(0, timeOfDaySecs(liveCue.endTime) - timeOfDaySecs(liveCue.startTime)) - liveElapsedSecs
     : null;
 
+  if (denied) return <PrivateSheet onRetry={retry} />;
   if (loading) return <LoadingScreen />;
 
   const fields = project?.fields || DEFAULT_FIELDS;
@@ -223,6 +246,13 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
           {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
         </div>
       </header>
+
+      {/* Owner/team viewing a sheet whose live link is off */}
+      {project && !project.shareEnabled && (
+        <div className="lcs-private-note" role="status">
+          Live link is off. Only you and your team can see this sheet; anyone else with the link sees a "private" notice.
+        </div>
+      )}
 
       {/* ── Status bar ── */}
       {liveCue ? (

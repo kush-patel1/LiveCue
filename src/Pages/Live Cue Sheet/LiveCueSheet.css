@@ -634,3 +634,19 @@
   .lcs-card       { width: 84vw; max-width: 320px; scroll-snap-align: center; }
   .lcs-card--live { width: 88vw; max-width: 340px; }
 }
+
+/* ── Private sheet note (owner/team view when the live link is off) ── */
+.lcs-private-note {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 10px 16px 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--text-secondary, #9aa8b1);
+  background: var(--lcs-glass);
+  -webkit-backdrop-filter: var(--lcs-blur);
+  backdrop-filter: var(--lcs-blur);
+  border: 1px solid var(--lcs-glass-border);
+}
