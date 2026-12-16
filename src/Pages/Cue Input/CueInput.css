@@ -1327,6 +1327,7 @@
   cursor: pointer;
 }
 .imp-cell-auto { font-style: italic; color: rgba(255, 246, 238, 0.6); }
+.imp-cell-length { font-size: 12px; color: rgba(255, 246, 238, 0.5); white-space: nowrap; }
 .imp-sheet-select { margin-left: 10px; width: auto; }
 .imp-issue-list {
   margin: 0 24px 10px;
