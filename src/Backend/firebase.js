@@ -1,7 +1,7 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator, doc, setDoc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, doc, setDoc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc } from "firebase/firestore";
 import { getAnalytics, isSupported as isAnalyticsSupported } from "firebase/analytics";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
@@ -21,7 +21,12 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Keep a local copy of Firestore data (IndexedDB) so pages that were opened
+// before show it at once on the next visit while the server catches up.
+// Shared across tabs. Browsers without IndexedDB fall back to memory.
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
 
 // Local testing only: `REACT_APP_USE_EMULATORS=true npm start` points the app at
 // the Firebase Auth + Firestore emulators so flows can be exercised without

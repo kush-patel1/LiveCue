@@ -1,11 +1,11 @@
 /* ── Fonts ── */
-@font-face { font-family: "Inter-Thin";      src: url("../../Inter/Inter-Thin.ttf")      format("truetype"); }
-@font-face { font-family: "Inter-Light";     src: url("../../Inter/Inter-Light.ttf")     format("truetype"); }
-@font-face { font-family: "Inter-Regular";   src: url("../../Inter/Inter-Regular.ttf")   format("truetype"); }
-@font-face { font-family: "Inter-Medium";    src: url("../../Inter/Inter-Medium.ttf")    format("truetype"); }
-@font-face { font-family: "Inter-SemiBold";  src: url("../../Inter/Inter-SemiBold.ttf")  format("truetype"); }
-@font-face { font-family: "Inter-Bold";      src: url("../../Inter/Inter-Bold.ttf")      format("truetype"); }
-@font-face { font-family: "Inter-ExtraBold"; src: url("../../Inter/Inter-ExtraBold.ttf") format("truetype"); }
+@font-face { font-family: "Inter-Thin";      src: url("../../Inter/Inter-Thin.woff2")      format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter-Light";     src: url("../../Inter/Inter-Light.woff2")     format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter-Regular";   src: url("../../Inter/Inter-Regular.woff2")   format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter-Medium";    src: url("../../Inter/Inter-Medium.woff2")    format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter-SemiBold";  src: url("../../Inter/Inter-SemiBold.woff2")  format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter-Bold";      src: url("../../Inter/Inter-Bold.woff2")      format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter-ExtraBold"; src: url("../../Inter/Inter-ExtraBold.woff2") format("woff2"); font-display: swap; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 

@@ -57,10 +57,11 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
       });
       // Comp grants and team invites only apply to a verified address, so send
       // the verification link now; they are claimed on the next sign-in.
-      await sendEmailVerification(credential.user).catch(() => {});
-      await applyGrantIfExists(credential.user.uid, email);
-      // Auto-join a team if this email was invited
-      await claimMyInvite();
+      // A brand-new address is never verified yet, so the grant/invite checks
+      // can only report "email-unverified"; run them in the background (both
+      // at once) instead of holding the screen on two Cloud Function calls.
+      sendEmailVerification(credential.user).catch(() => {});
+      void Promise.all([applyGrantIfExists(credential.user.uid, email), claimMyInvite()]);
 
       const userData: User = { id: credential.user.uid, firstName, lastName, email, password: "" };
       setUser(userData);

@@ -15,6 +15,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { Cue } from '../../Interfaces/Cue/Cue';
 import { DEFAULT_FIELDS, getUserDefaultFields } from '../../Interfaces/CustomField/CustomField';
 import { usePlan } from '../../Hooks/usePlan';
+import { loadAdminPage, loadCueInput, prefetchPages } from '../../lazyPages';
 import { UpgradeModal, UpgradeFeature } from '../../Components/UpgradeModal/UpgradeModal';
 import { WelcomeModal } from '../../Components/WelcomeModal/WelcomeModal';
 import { Folder } from '../../Interfaces/Folder/Folder';
@@ -69,6 +70,9 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
   const { plan, canCreateProject, teamId, isTeamOwner } = usePlan(user?.id);
   const isTeamMember = !!teamId && !isTeamOwner;
 
+  // Warm up the editor and admin pages so opening a project is instant.
+  useEffect(() => { prefetchPages(loadCueInput, loadAdminPage); }, []);
+
   // First-run welcome — shown exactly once per account, ever. The flag lives on
   // the user's Firestore doc (not localStorage, which is per-browser), and is
   // written the moment the modal is shown so it never reappears — even across
@@ -88,7 +92,9 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
   }, [user?.id]);
 
   const dismissWelcome = () => setShowWelcome(false);
-  const [loading, setLoading] = useState(true);
+  // Coming back to the dashboard: show the list we already have while the
+  // listener refreshes it, instead of the full-screen loader.
+  const [loading, setLoading] = useState(projects.length === 0);
   const [showModal, setShowModal] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [upgradeFeature, setUpgradeFeature] = useState<UpgradeFeature | null>(null);
@@ -250,30 +256,28 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
     return { id: firebaseUser.uid, email: firebaseUser.email || '', firstName: '', lastName: '', password: '' };
   }
 
+  // Signed-in uid; undefined until Firebase Auth reports in.
+  const [authUid, setAuthUid] = useState<string | null | undefined>(auth.currentUser?.uid);
+
   useEffect(() => {
-    let projectUnsub: (() => void) | null = null;
-    const authUnsub = onAuthStateChanged(auth, (firebaseUser) => {
-      if (projectUnsub) { projectUnsub(); projectUnsub = null; }
-      const appUser = mapFirebaseUserToAppUser(firebaseUser);
-      setUser(appUser);
-      if (appUser) {
-        projectUnsub = fetchProjects(appUser.id);
-      } else {
+    return onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(mapFirebaseUserToAppUser(firebaseUser));
+      setAuthUid(firebaseUser ? firebaseUser.uid : null);
+      if (!firebaseUser) {
         setProjects([]);
         setLoading(false);
       }
     });
-    return () => { authUnsub(); if (projectUnsub) projectUnsub(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // When team membership resolves, re-fetch so members see the owner's projects.
+  // One project listener, re-made when the user or team membership changes
+  // (members see the owner's projects).
   useEffect(() => {
-    if (!user?.id) return;
-    const unsub = fetchProjects(user.id);
-    return unsub;
+    if (!authUid) return;
+    return fetchProjects(authUid);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamId, isTeamOwner]);
+  }, [authUid, teamId, isTeamMember]);
 
   const fetchCues = async (projectId: string): Promise<Cue[]> => {
     try {
@@ -290,13 +294,18 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
     const q = isTeamMember && teamId
       ? query(collection(db, 'projects'), where('teamId', '==', teamId))
       : query(collection(db, 'projects'), where('owner', '==', userId));
+    // Snapshots can arrive faster than their cue reads finish; only the
+    // newest one may update the list.
+    let latest = 0;
+    let closed = false;
     const unsub = onSnapshot(q, async (snap) => {
+      const run = ++latest;
       try {
-        const list: Project[] = [];
-        for (const d of snap.docs) {
+        // Every project's cues are read at the same time, not one by one.
+        const list: Project[] = await Promise.all(snap.docs.map(async (d) => {
           const data = d.data();
           const cues = await fetchCues(d.id);
-          list.push({
+          return {
             firebaseID: d.id,
             projectID: data.projectID,
             title: data.title,
@@ -310,13 +319,14 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
             fields: data.fields || DEFAULT_FIELDS,
             autoTiming: data.autoTiming ?? false,
             folderId: data.folderId ?? null,
-          });
-        }
+          } as Project;
+        }));
+        if (closed || run !== latest) return;
         setProjects(list);
       } catch (err) { console.error(err); }
-      finally { setLoading(false); }
-    });
-    return unsub;
+      finally { if (!closed && run === latest) setLoading(false); }
+    }, () => { if (!closed) setLoading(false); });
+    return () => { closed = true; unsub(); };
   };
 
   const handleLogout = async () => {
