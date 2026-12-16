@@ -3,7 +3,6 @@
 > react-scripts test --coverage
 
 PASS src/Pages/Cue Input/cueTiming.test.ts
-PASS src/Pages/Admin Page/liveEdits.test.ts
 FAIL src/App.test.tsx
   ● Test suite failed to run
 
@@ -15,12 +14,13 @@ FAIL src/App.test.tsx
           at Array.map (<anonymous>)
       at Emittery.emit (node_modules/emittery/index.js:258:23)
 
+PASS src/Pages/Admin Page/liveEdits.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |    15.2 |    15.13 |    9.45 |    14.4 |                                             
+All files                         |   15.24 |    15.17 |    9.47 |   14.44 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -89,8 +89,8 @@ All files                         |    15.2 |    15.13 |    9.45 |    14.4 |
   UserProjectData.ts              |       0 |        0 |       0 |       0 |                                             
  src/Pages/AcceptInvite           |       0 |        0 |       0 |       0 |                                             
   AcceptInvite.tsx                |       0 |        0 |       0 |       0 | 13-168                                      
- src/Pages/Admin Page             |   24.19 |    16.37 |   23.59 |   23.86 |                                             
-  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 28-1042                                     
+ src/Pages/Admin Page             |   24.59 |    16.63 |   23.86 |   24.33 |                                             
+  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 28-1025                                     
   liveEdits.ts                    |   92.02 |    83.16 |    91.3 |   99.09 | 250                                         
  src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                                             
   AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39                                       
@@ -144,5 +144,5 @@ All files                         |    15.2 |    15.13 |    9.45 |    14.4 |
 Test Suites: 1 failed, 3 passed, 4 total
 Tests:       203 passed, 203 total
 Snapshots:   0 total
-Time:        8.569 s
+Time:        7.24 s
 Ran all test suites.
