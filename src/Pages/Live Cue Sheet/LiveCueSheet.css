@@ -517,3 +517,15 @@
 /* Inline SVG icons */
 .lcs-fab { display: inline-flex; align-items: center; gap: 6px; }
 .lcs-broadcast-icon { display: inline-flex; align-items: center; }
+
+/* ── Private sheet note (owner/team view when the live link is off) ── */
+.lcs-private-note {
+  flex-shrink: 0;
+  padding: 8px 20px;
+  font-family: "Inter", sans-serif;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--teal-dim);
+  border-bottom: 1px solid var(--border-main);
+}

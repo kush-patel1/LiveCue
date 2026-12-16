@@ -487,7 +487,7 @@ function AdminPage({ projects }: AdminPageProps) {
                   <p className="adm-share-hint">Anyone with these links can view the live cue sheet or speaker timer.</p>
                 </>
               ) : (
-                <p className="adm-share-hint">Sharing is off — only you and your team can view this sheet.</p>
+                <p className="adm-share-hint">Sharing is off. Anyone else who opens the live link or speaker timer sees a "this sheet is private" notice. You and your team can still open it while signed in.</p>
               )}
             </div>
           </div>
