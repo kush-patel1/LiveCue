@@ -4,7 +4,7 @@ import { User } from "../../Interfaces/User/User";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SignUpPageProps } from "./SignUpProps";
 import { auth, db, createUserWithEmailAndPassword, setDoc, doc } from "../../Backend/firebase";
-import { sendEmailVerification } from "firebase/auth";
+import { sendEmailVerification, updateProfile } from "firebase/auth";
 import { applyGrantIfExists } from "../../Services/PlanService/grantCheck";
 import { claimMyInvite } from "../../Services/TeamService/teamService";
 import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
@@ -51,10 +51,16 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
       // written server-side only (webhook / applyGrant); new users are free
       // by default in usePlan when no plan field exists. Record consent to the
       // legal agreements for enforceability.
+      const first = firstName.trim();
+      const last = lastName.trim();
       await setDoc(userRef, {
-        firstName, lastName, email,
+        firstName: first, lastName: last, email,
         acceptedTermsAt: new Date().toISOString(),
       });
+      // The display name starts as the name given here, so it shows straight
+      // away instead of being blank until set in Settings.
+      const displayName = [first, last].filter(Boolean).join(" ");
+      if (displayName) await updateProfile(credential.user, { displayName }).catch(() => {});
       // Comp grants and team invites only apply to a verified address, so send
       // the verification link now; they are claimed on the next sign-in.
       // A brand-new address is never verified yet, so the grant/invite checks
@@ -63,7 +69,7 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
       sendEmailVerification(credential.user).catch(() => {});
       void Promise.all([applyGrantIfExists(credential.user.uid, email), claimMyInvite()]);
 
-      const userData: User = { id: credential.user.uid, firstName, lastName, email, password: "" };
+      const userData: User = { id: credential.user.uid, firstName: first, lastName: last, email };
       setUser(userData);
       sessionStorage.setItem("CURRENT_USER", JSON.stringify(userData));
       // Came from a "Buy" button: go straight on to Stripe checkout.

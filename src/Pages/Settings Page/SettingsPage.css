@@ -600,3 +600,29 @@
 /* Disabled theme toggle (light mode coming soon) */
 .sp-theme-btn:disabled { cursor: not-allowed; }
 .sp-theme-btn--soon { opacity: 0.5; }
+
+/* Pro-only settings (default times, default cue fields) */
+.sp-pro-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: #8fc3d2;
+  background: rgba(87,132,147,0.22);
+}
+.sp-input:disabled,
+.sp-input[readonly] { opacity: 0.6; cursor: not-allowed; }
+
+.sp-password-form { display: flex; flex-direction: column; gap: 8px; }
+.sp-password-form .sp-btn-save { margin-top: 2px; }
+
+.sp-field-error {
+  color: #e07272;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+}

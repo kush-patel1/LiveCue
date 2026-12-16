@@ -31,6 +31,7 @@ interface PlanState extends BillingInfo {
   canCreateProject: (currentCount: number) => boolean;
   canAddCue: (currentCount: number) => boolean;
   canUseCustomFields: () => boolean;
+  canUseProjectDefaults: () => boolean;
   canDragReorder: () => boolean;
   canUseAIImport: (usedThisMonth: number) => boolean;
 }
@@ -196,6 +197,7 @@ export function usePlan(uidHint?: string | null): PlanState {
     canCreateProject: (count) => limits.maxProjects === -1 || count < limits.maxProjects,
     canAddCue:        (count) => limits.maxCues === -1 || count < limits.maxCues,
     canUseCustomFields: ()    => limits.customFields,
+    canUseProjectDefaults: () => limits.projectDefaults,
     canDragReorder:   ()      => limits.dragReorder,
     canUseAIImport:   (used)  => limits.aiImportsPerMonth > 0 && used < limits.aiImportsPerMonth,
   };

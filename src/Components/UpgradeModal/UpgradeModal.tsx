@@ -7,6 +7,7 @@ export type UpgradeFeature =
   | "projects"
   | "cues"
   | "customFields"
+  | "projectDefaults"
   | "dragReorder"
   | "aiImport"
   | "seats";
@@ -37,6 +38,12 @@ function getCopy(feature: UpgradeFeature, currentPlan: Plan): FeatureCopy {
       return {
         title: "Custom fields are Pro",
         body: "Add your own cue fields — notes, roles, tech cues, and more — with a Pro plan.",
+        upgradeTo: "pro",
+      };
+    case "projectDefaults":
+      return {
+        title: "Project defaults are Pro",
+        body: "Set default start and end times once and every new project starts with them, with a Pro plan.",
         upgradeTo: "pro",
       };
     case "dragReorder":
