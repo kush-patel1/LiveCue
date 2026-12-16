@@ -304,8 +304,8 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
       </div>
 
       {/* ── Field visibility FAB ── */}
-      <button className="lcs-fab" onClick={() => setShowFieldPanel(p => !p)}>
-        showFieldPanel ? <><IconX size={15} /> Close</> : <><IconSettings size={15} /> Fields</>
+      <button className="lcs-fab" aria-expanded={showFieldPanel} onClick={() => setShowFieldPanel(p => !p)}>
+        {showFieldPanel ? <><IconX size={15} /> Close</> : <><IconSettings size={15} /> Fields</>}
       </button>
 
       {/* ── Field panel ── */}
