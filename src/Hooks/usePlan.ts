@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { db, doc } from "../Backend/firebase";
+import { auth, db, doc } from "../Backend/firebase";
 import { getDoc, onSnapshot } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 import { Plan, PLAN_LIMITS } from "../Config/planLimits";
 
 export type TeamRole = "owner" | "editor" | "operator" | "viewer";
@@ -57,7 +58,29 @@ function isExpired(planExpiry: string | null | undefined): boolean {
   return Date.now() > new Date(planExpiry).getTime() + EXPIRY_GRACE_MS;
 }
 
-export function usePlan(uid: string | null | undefined): PlanState {
+/**
+ * The signed-in user's uid, straight from Firebase Auth.
+ * undefined = Auth hasn't restored the session yet; null = signed out.
+ */
+function useAuthUid(): string | null | undefined {
+  const [authUid, setAuthUid] = useState<string | null | undefined>(
+    auth.currentUser ? auth.currentUser.uid : undefined
+  );
+  useEffect(() => onAuthStateChanged(auth, (u) => setAuthUid(u ? u.uid : null)), []);
+  return authUid;
+}
+
+/**
+ * `uidHint` is only a fallback for the moment before Firebase Auth reports in.
+ * The plan always follows the account Firebase Auth says is signed in, so a
+ * page that passes a stale or missing uid (e.g. a tab whose sessionStorage has
+ * no CURRENT_USER because the session was restored, not typed in) still sees
+ * the right plan.
+ */
+export function usePlan(uidHint?: string | null): PlanState {
+  const authUid = useAuthUid();
+  // undefined = still resolving: keep the cached plan, don't reset to free.
+  const uid: string | null | undefined = authUid !== undefined ? authUid : (uidHint || undefined);
   const cached = (sessionStorage.getItem(PLAN_CACHE_KEY) as Plan | null) ?? "free";
   const [plan, setPlan] = useState<Plan>(cached);
   const [hasStripeSubscription, setHasSub] = useState(
@@ -89,6 +112,7 @@ export function usePlan(uid: string | null | undefined): PlanState {
   }, [uid, teamId, isTeamOwner]);
 
   useEffect(() => {
+    if (uid === undefined) return; // Auth not resolved yet
     if (!uid) {
       setPlan("free");
       setHasSub(false);
