@@ -1,5 +1,6 @@
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { sendEmailVerification, User } from "firebase/auth";
+import { claimMyInvite } from "../TeamService/teamService";
 
 /**
  * Called once on login/signup. Invokes the applyGrant Cloud Function which
@@ -35,5 +36,27 @@ export async function sendVerificationIfPending(user: User, ...reasons: (string 
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Everything that runs after a sign-in: claim a comp grant, auto-join a team
+ * the email was invited to, and send a verification email if either one is
+ * waiting on it. The two Cloud Functions run side by side rather than one
+ * after the other, since each can take a few seconds on a cold start.
+ *
+ * None of this needs to finish before the dashboard opens: usePlan listens to
+ * the user doc live, so a grant or team join shows up the moment it lands.
+ * Never rejects.
+ */
+export async function runPostSignInChecks(user: User): Promise<void> {
+  try {
+    const [grantReason, claim] = await Promise.all([
+      applyGrantIfExists(user.uid, user.email ?? ""),
+      claimMyInvite(),
+    ]);
+    await sendVerificationIfPending(user, grantReason, claim.reason);
+  } catch {
+    // Never block or break sign-in.
   }
 }

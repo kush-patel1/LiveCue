@@ -9,7 +9,11 @@ interface Props {
 }
 
 export function ProtectedRoute({ children }: Props) {
-  const [status, setStatus] = useState<'loading' | 'auth' | 'unauth'>('loading');
+  // Once Firebase Auth has restored the session, currentUser is set
+  // synchronously, so moving between signed-in pages skips the loading screen.
+  const [status, setStatus] = useState<'loading' | 'auth' | 'unauth'>(
+    auth.currentUser ? 'auth' : 'loading'
+  );
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, user => {

@@ -5,6 +5,7 @@ import { usePageTitle } from "../../Hooks/usePageTitle";
 import "./LandingPage.css";
 import logo from "../../Assets/Logo/LIVECUE-Logo.png";
 import { clickable } from "../../utils/clickable";
+import { loadLogin, loadSignUp, prefetchPages } from "../../lazyPages";
 import { auth } from "../../Backend/firebase";
 import { PlanPriceKey } from "../../Config/stripeLinks";
 import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
@@ -148,6 +149,8 @@ const REVIEWS = [
 
 function LandingPage() {
   usePageTitle("Live Event Cue Management");
+  // Most visitors go on to log in or sign up: fetch those pages' code early.
+  useEffect(() => { prefetchPages(loadLogin, loadSignUp); }, []);
   const navigate = useNavigate();
 
   // Firebase keeps people signed in across visits, so show it: otherwise a
