@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dayjs from 'dayjs';
 import { formatDuration, parseDuration } from './cueTiming';
+import { useAnchoredPopover } from './useAnchoredPopover';
 
 const PRESETS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const POPOVER_WIDTH = 264;
@@ -19,20 +20,7 @@ export function DurationPicker({ minutes, startISO, onCommit, disabled, ariaLabe
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(minutes);
   const [typed, setTyped] = useState<string | null>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
-
-  const place = () => {
-    const r = btnRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const panelH = panelRef.current?.offsetHeight ?? 300;
-    const below = r.bottom + 6;
-    const top = below + panelH > window.innerHeight - 8 ? Math.max(8, r.top - panelH - 6) : below;
-    const left = Math.min(Math.max(8, r.left), window.innerWidth - POPOVER_WIDTH - 8);
-    setPos({ top, left });
-  };
 
   const openPanel = () => {
     if (disabled) return;
@@ -45,6 +33,7 @@ export function DurationPicker({ minutes, startISO, onCommit, disabled, ariaLabe
     setOpen(false);
     if (refocus) btnRef.current?.focus();
   };
+  const { anchorRef: btnRef, panelRef, style } = useAnchoredPopover(POPOVER_WIDTH, () => close(false), open);
 
   const commit = (value = draft) => {
     const v = Math.max(0, Math.round(value));
@@ -52,27 +41,11 @@ export function DurationPicker({ minutes, startISO, onCommit, disabled, ariaLabe
     close();
   };
 
-  useLayoutEffect(() => { if (open) place(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => {
     if (!open) return;
     firstInputRef.current?.focus();
     firstInputRef.current?.select();
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (panelRef.current?.contains(t) || btnRef.current?.contains(t)) return;
-      close(false);
-    };
-    const onMove = () => place();
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('resize', onMove);
-    window.addEventListener('scroll', onMove, true);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('resize', onMove);
-      window.removeEventListener('scroll', onMove, true);
-    };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const hours = Math.floor(draft / 60);
   const mins = draft % 60;
@@ -139,7 +112,7 @@ export function DurationPicker({ minutes, startISO, onCommit, disabled, ariaLabe
           className="dp-panel"
           role="dialog"
           aria-label={ariaLabel}
-          style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: POPOVER_WIDTH }}
+          style={style}
           onKeyDown={onPanelKey}
         >
           <div className="dp-head">

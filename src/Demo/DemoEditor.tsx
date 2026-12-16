@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { IconRefresh, IconDownload, IconBroadcast } from "../Components/Icons/Icons";
+import { IconDownload, IconBroadcast, IconX } from "../Components/Icons/Icons";
 import { useNavigate } from "react-router-dom";
 import { usePageTitle } from "../Hooks/usePageTitle";
 import { DemoBanner } from "./DemoBanner";
 import "../Pages/Cue Input/CueInput.css";
+import { TimePicker } from "../Pages/Cue Input/TimePicker";
+import { DurationPicker } from "../Pages/Cue Input/DurationPicker";
 import logo from "../Assets/Logo/LIVECUE-Logo.png";
 import dayjs from "dayjs";
 import { Cue } from "../Interfaces/Cue/Cue";
@@ -122,8 +124,10 @@ function DemoEditor() {
             <button
               className={`ci-btn-ghost${autoTiming ? ' ci-btn-ghost--on' : ''}`}
               onClick={() => setAutoTiming((v) => !v)}
+              role="switch"
+              aria-checked={autoTiming}
               title="When on, changing a cue's end time shifts all later cues"
-            ><IconRefresh size={15} /> Auto-time: {autoTiming ? 'On' : 'Off'}</button>
+            ><span className="ci-switch" aria-hidden="true" /> Auto-time</button>
             <button className="ci-btn-ghost" onClick={() => exportCuesToCsv(DEMO_TITLE, cues, fields)}><IconDownload size={15} /> CSV</button>
             <button className="ci-btn-live" onClick={() => navigate("/demo/admin")}><IconBroadcast size={15} /> Go Live</button>
           </div>
@@ -165,21 +169,17 @@ function DemoEditor() {
                   </div>
 
                   <div className="ci-col-field">
-                    <input className="ci-time-input" type="time" aria-label={`Cue ${cue.cueNumber} start time`} value={toTimeInput(cue.startTime)}
-                      onChange={(e) => handleTimeChange(index, "startTime", e.target.value)} />
+                    <TimePicker label="Start time" ariaLabel={`Cue ${cue.cueNumber} start time`} value={toTimeInput(cue.startTime)}
+                      onCommit={(v) => handleTimeChange(index, "startTime", v)} />
                   </div>
                   <div className="ci-col-field">
-                    <input className="ci-time-input" type="time" aria-label={`Cue ${cue.cueNumber} end time`} value={toTimeInput(cue.endTime)}
-                      onChange={(e) => handleTimeChange(index, "endTime", e.target.value)} />
+                    <TimePicker label="End time" ariaLabel={`Cue ${cue.cueNumber} end time`} value={toTimeInput(cue.endTime)}
+                      onCommit={(v) => handleTimeChange(index, "endTime", v)} />
                   </div>
 
                   <div className="ci-col-duration">
-                    <input key={`${cue.id}-dur-${durationMinutes}`} className="ci-duration-input" type="number" min="0"
-                      aria-label={`Cue ${cue.cueNumber} duration in minutes`}
-                      defaultValue={durationMinutes}
-                      onBlur={(e) => { const m = parseInt(e.target.value, 10); if (!isNaN(m) && m >= 0) handleTimeChange(index, "endTime", dayjs(cue.startTime).add(m, "minute").format("HH:mm")); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-                    <span className="ci-duration-unit">min</span>
+                    <DurationPicker minutes={durationMinutes} startISO={cue.startTime} ariaLabel={`Cue ${cue.cueNumber} duration`}
+                      onCommit={(m) => handleTimeChange(index, "endTime", dayjs(cue.startTime).add(m, "minute").format("HH:mm"))} />
                   </div>
 
                   {fields.map((field) => (
@@ -190,7 +190,7 @@ function DemoEditor() {
                   ))}
 
                   <div className="ci-col-del">
-                    <button className="ci-del-btn" onClick={() => setDeleteCueId(cue.id)} title="Delete cue">×</button>
+                    <button className="ci-del-btn" onClick={() => setDeleteCueId(cue.id)} title="Delete cue" aria-label={`Delete cue ${cue.cueNumber}`}><IconX size={15} /></button>
                   </div>
                 </div>
               );

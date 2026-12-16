@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconMessage, IconX, IconSettings, IconUpload, IconPrinter, IconDownload, IconHistory, IconSave, IconEye, IconRefresh, IconBroadcast } from '../../Components/Icons/Icons';
+import { IconMessage, IconX, IconSettings, IconUpload, IconPrinter, IconDownload, IconHistory, IconSave, IconEye, IconBroadcast } from '../../Components/Icons/Icons';
 import { usePageTitle } from '../../Hooks/usePageTitle';
 import { useParams, useNavigate } from 'react-router-dom';
 import { LoadingScreen } from '../../Components/LoadingScreen/LoadingScreen';
@@ -26,6 +26,7 @@ import {
   SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { DurationPicker } from './DurationPicker';
+import { TimePicker } from './TimePicker';
 import {
   reflowAfterMove, rippleAfterEdit, removeAt, moveTo, shiftBy, retimedIds,
   projectTimesPatch, projectRuntimeMinutes, formatDuration,
@@ -64,56 +65,6 @@ function describeSaveError(err: unknown): string {
   if (code === 'unavailable' || code === 'deadline-exceeded') return 'Can’t reach the server right now. Your changes are kept here — retry when you’re back online.';
   if (code === 'resource-exhausted') return 'The server is busy. Wait a moment, then retry.';
   return 'Some changes couldn’t be saved.';
-}
-
-// <input type="time"> fires onChange for every complete value while typing
-// ("07:00" → "07:15" → "19:15" for 0715PM), and each one used to save and shift
-// the next cue. This keeps the typed value local and commits on blur/Enter.
-function TimeField({ value, onCommit, ariaLabel, onBlur, disabled }: {
-  value: string; onCommit: (v: string) => void; ariaLabel: string; onBlur?: () => void; disabled?: boolean;
-}) {
-  // Uncontrolled on purpose: a controlled time input gets reset by React
-  // mid-typing (partial entries report ""), so the browser owns the value
-  // while focused and we sync it from props only when it isn't.
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current && document.activeElement !== ref.current) ref.current.value = value;
-  }, [value]);
-  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastCommitted = useRef(value);
-  useEffect(() => { lastCommitted.current = value; }, [value]);
-  useEffect(() => () => { if (idleTimer.current) clearTimeout(idleTimer.current); }, []);
-  const commitValue = () => {
-    const v = ref.current?.value ?? '';
-    if (v !== lastCommitted.current) { lastCommitted.current = v; onCommit(v); }
-  };
-  const commit = () => {
-    if (idleTimer.current) clearTimeout(idleTimer.current);
-    commitValue();
-    onBlur?.();
-  };
-  // Tab moves between the hour/minute/AM-PM parts without leaving the input,
-  // so a complete time also commits after a short pause in typing.
-  const onInput = () => {
-    if (idleTimer.current) clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => { if (ref.current?.value) commitValue(); }, 1200);
-  };
-  return (
-    <input
-      ref={ref}
-      className="ci-time-input"
-      type="time"
-      aria-label={ariaLabel}
-      defaultValue={value}
-      disabled={disabled}
-      onInput={onInput}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-        if (e.key === 'Escape' && ref.current) { ref.current.value = value; ref.current.blur(); }
-      }}
-    />
-  );
 }
 
 function AutoTextarea({ value, onChange, placeholder, className, ariaLabel, onBlur, readOnly }: {
@@ -222,22 +173,24 @@ function SortableCueRow({
 
       {/* Start time */}
       <div className="ci-col-field">
-        <TimeField
+        <TimePicker
+          label="Start time"
           ariaLabel={`Cue ${cue.cueNumber} start time`}
           value={toTimeInput(cue.startTime)}
           onCommit={(v) => onTimeChange(index, 'startTime', v)}
-          onBlur={() => onFieldBlur(cue.id)}
+          onClose={() => onFieldBlur(cue.id)}
           disabled={!editable}
         />
       </div>
 
       {/* End time */}
       <div className="ci-col-field">
-        <TimeField
+        <TimePicker
+          label="End time"
           ariaLabel={`Cue ${cue.cueNumber} end time`}
           value={toTimeInput(cue.endTime)}
           onCommit={(v) => onTimeChange(index, 'endTime', v)}
-          onBlur={() => onFieldBlur(cue.id)}
+          onClose={() => onFieldBlur(cue.id)}
           disabled={!editable}
         />
       </div>
@@ -257,12 +210,15 @@ function SortableCueRow({
       {fields.map((field) => (
         <div key={field.id} className="ci-col-field">
           {field.type === 'time' ? (
-            <TimeField
+            <TimePicker
+              label={field.label}
               ariaLabel={`${field.label} for cue ${cue.cueNumber}`}
               value={cue.fieldValues[field.id] ? toTimeInput(cue.fieldValues[field.id]) : ''}
+              defaultValue={toTimeInput(cue.startTime)}
+              allowClear
               // Clearing the time clears the value instead of being ignored.
               onCommit={(v) => onInputChange(index, field.id, v ? fromTimeInput(v, cue.startTime) : '')}
-              onBlur={() => onFieldBlur(cue.id)}
+              onClose={() => onFieldBlur(cue.id)}
               disabled={!editable}
             />
           ) : (
@@ -1115,41 +1071,51 @@ function CueInput({ projects }: CueInputProps) {
             {saveStatus === 'error'  && <button className="ci-save-retry" onClick={retryFailed} title="Retry saving">⚠ Not saved — retry</button>}
           </span>
           <span className="ci-count-badge">{cues.length} cue{cues.length !== 1 ? 's' : ''}</span>
-          {canEdit && <button className="ci-btn-ghost" onClick={() => canUseCustomFields() ? setShowFieldModal(true) : setUpgradeFeature('customFields')}><IconSettings size={15} /> Fields</button>}
-          {canEdit && <button className="ci-btn-ghost" onClick={() => canUseAIImport(0) ? setShowAIImport(true) : setUpgradeFeature('aiImport')} disabled={!project}><IconUpload size={15} /> Import</button>}
+          {canEdit && (
+            <div className="ci-tool-group">
+              <button className="ci-btn-ghost" onClick={() => canUseCustomFields() ? setShowFieldModal(true) : setUpgradeFeature('customFields')}><IconSettings size={15} /> Fields</button>
+              <button className="ci-btn-ghost" onClick={() => canUseAIImport(0) ? setShowAIImport(true) : setUpgradeFeature('aiImport')} disabled={!project}><IconUpload size={15} /> Import</button>
+            </div>
+          )}
           <button
             className={`ci-btn-ghost${autoTiming ? ' ci-btn-ghost--on' : ''}`}
             onClick={toggleAutoTiming}
+            role="switch"
+            aria-checked={autoTiming}
             title="On: changing a cue's time or duration slides every later cue by the same amount, and deleting a cue closes its gap. Off: later cues only move if they'd overlap."
-          ><IconRefresh size={15} /> Auto-time: {autoTiming ? 'On' : 'Off'}</button>
-          <button className="ci-btn-ghost" onClick={() => window.print()}><IconPrinter size={15} /> Print / PDF</button>
-          <button className="ci-btn-ghost" onClick={() => project && exportCuesToCsv(project.title, cues, fields)}><IconDownload size={15} /> CSV</button>
-          <button className="ci-btn-ghost" onClick={() => setShowHistory(true)}><IconHistory size={15} /> History</button>
+          ><span className="ci-switch" aria-hidden="true" /> Auto-time</button>
+          <div className="ci-tool-group">
+            <button className="ci-btn-ghost" onClick={() => window.print()}><IconPrinter size={15} /> Print / PDF</button>
+            <button className="ci-btn-ghost" onClick={() => project && exportCuesToCsv(project.title, cues, fields)}><IconDownload size={15} /> CSV</button>
+            <button className="ci-btn-ghost" onClick={() => setShowHistory(true)}><IconHistory size={15} /> History</button>
+          </div>
           <button className="ci-btn-live" onClick={() => navigate(`/AdminPage/${projectId}`)}><IconBroadcast size={15} /> Go Live</button>
         </div>
       </header>
 
       {showTimes && (
         <div className="ci-schedule" aria-label="Show schedule">
-          <label className="ci-sched-field" title="Changing the show's start moves every cue by the same amount">
+          <div className="ci-sched-field" title="Changing the show's start moves every cue by the same amount">
             <span className="ci-sched-label">Show start</span>
-            <TimeField
+            <TimePicker
+              label="Show start"
               ariaLabel="Show start time"
               value={toTimeInput(showTimes.startTime.toISOString())}
               onCommit={handleShowStartChange}
               disabled={!canEdit}
             />
-          </label>
+          </div>
           <span className="ci-sched-arrow" aria-hidden="true">→</span>
-          <label className="ci-sched-field">
+          <div className="ci-sched-field">
             <span className="ci-sched-label">Show end</span>
-            <TimeField
+            <TimePicker
+              label="Show end"
               ariaLabel="Show end time"
               value={toTimeInput(showTimes.endTime.toISOString())}
               onCommit={handleShowEndChange}
               disabled={!canEdit}
             />
-          </label>
+          </div>
           <span className="ci-sched-meta">
             {formatDuration((showTimes.endTime.getTime() - showTimes.startTime.getTime()) / 60000)} show
           </span>
