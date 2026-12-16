@@ -7,11 +7,13 @@ import { Project } from "../../Interfaces/Project/Project";
 import { Cue } from "../../Interfaces/Cue/Cue";
 import { CustomField, DEFAULT_FIELDS } from "../../Interfaces/CustomField/CustomField";
 import { db, collection, getDocs, query, where, updateDoc, doc, onSnapshot, writeBatch } from "../../Backend/firebase";
+import { LiveCueMini, useOutOfView } from "../../Components/LiveCueMini/LiveCueMini";
+import { projectCalendarDate } from "../../utils/projectDate";
 import { LoadingScreen } from "../../Components/LoadingScreen/LoadingScreen";
 import { PrintableCueSheet } from "../../Components/PrintableCueSheet/PrintableCueSheet";
 import { usePlan } from "../../Hooks/usePlan";
 import {
-  DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, Modifier,
+  DndContext, closestCenter, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, Modifier,
 } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, useSortable, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -38,11 +40,23 @@ function SortableCard({ id, draggable, className, cardRef, children }: {
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !draggable });
+  // The whole card can be picked up with the mouse (after a 5px move) or a
+  // long press on touch, except from inside a text box being edited. The
+  // grip also starts a drag, and is the keyboard handle (Space / arrows).
+  const notFromInput = (fn?: Function) => (e: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any, @typescript-eslint/ban-types
+    const t = e.target as HTMLElement;
+    if (t.closest('input, textarea, [contenteditable="true"]')) return;
+    fn?.(e);
+  };
+  const cardListeners = draggable && listeners
+    ? { onMouseDown: notFromInput(listeners.onMouseDown), onTouchStart: notFromInput(listeners.onTouchStart) }
+    : {};
   return (
     <div
       ref={(node) => { setNodeRef(node); if (cardRef) cardRef.current = node; }}
-      className={`${className}${isDragging ? ' adm-card--dragging' : ''}`}
+      className={`${className}${draggable ? ' adm-card--draggable' : ''}${isDragging ? ' adm-card--dragging' : ''}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
+      {...cardListeners}
     >
       {children(draggable ? { ...attributes, ...listeners } : null)}
     </div>
@@ -182,6 +196,14 @@ function AdminPage({ projects }: AdminPageProps) {
   const [fields, setFields] = useState<CustomField[]>(DEFAULT_FIELDS);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(new Date());
+  const [openedAtMs] = useState(() => {
+    const key = `lc_admin_opened_${projectId}`;
+    const saved = Number(sessionStorage.getItem(key));
+    if (saved > 0) return saved;
+    const t = Date.now();
+    sessionStorage.setItem(key, String(t));
+    return t;
+  });
   const [urlCopied, setUrlCopied] = useState(false);
   const [shareEnabled, setShareEnabled] = useState(true);
   const [broadcastInput, setBroadcastInput] = useState('');
@@ -204,7 +226,9 @@ function AdminPage({ projects }: AdminPageProps) {
   const [inline, setInline] = useState<{ id: string; kind: InlineKind; value: string } | null>(null);
   const [dragPreview, setDragPreview] = useState<Map<string, string> | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Touch: press and hold to pick a card up, so swiping still scrolls the runway.
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -226,6 +250,29 @@ function AdminPage({ projects }: AdminPageProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, projects]);
 
+  // Project doc: keeps the title, date, fields and share switch right after a
+  // refresh (the projects list from the home page is empty then).
+  useEffect(() => {
+    if (!projectId) return;
+    return onSnapshot(doc(db, 'projects', projectId), snap => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      const toDate = (v: any) => (v?.toDate ? v.toDate() : v ? new Date(v) : undefined); // eslint-disable-line @typescript-eslint/no-explicit-any
+      setProject(prev => ({
+        ...(prev || {}),
+        ...data,
+        firebaseID: projectId,
+        title: data.title || prev?.title || '',
+        date: data.date ? projectCalendarDate(toDate(data.date)) : (prev?.date as Date),
+        startTime: toDate(data.startTime) ?? prev?.startTime,
+        endTime: toDate(data.endTime) ?? prev?.endTime,
+        fields: data.fields?.length ? data.fields : DEFAULT_FIELDS,
+      } as Project));
+      setFields(data.fields?.length ? data.fields : DEFAULT_FIELDS);
+      setShareEnabled(data.shareEnabled !== false);
+    }, () => {});
+  }, [projectId]);
+
   // Real-time listener
   useEffect(() => {
     if (!projectId) return;
@@ -243,6 +290,8 @@ function AdminPage({ projects }: AdminPageProps) {
   }, []);
 
   const liveCueId = cues.find(c => c.isLive)?.id;
+  const liveOutOfView = useOutOfView(liveCardRef, `${liveCueId}-${loading}`);
+  const jumpToLive = () => liveCardRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
   // Auto-scroll live card to center when the show moves on
   useEffect(() => {
@@ -275,13 +324,22 @@ function AdminPage({ projects }: AdminPageProps) {
   // ticks while a cue is live (stale start times from an earlier run are ignored).
   const showStartIso = sorted[0]?.actualStartTime
     ?? sorted.map(c => c.actualStartTime).filter((t): t is string => !!t).sort()[0];
-  const showElapsedSecs = isOnAir && showStartIso
-    ? Math.max(0, Math.floor((now.getTime() - new Date(showStartIso).getTime()) / 1000))
-    : 0;
+  // Runs from when the admin page was opened (kept across refreshes in this
+  // tab), or from when the show went live if that was earlier.
+  const timerStartMs = Math.min(
+    openedAtMs,
+    isOnAir && showStartIso ? new Date(showStartIso).getTime() : Infinity,
+  );
+  const showElapsedSecs = Math.max(0, Math.floor((now.getTime() - timerStartMs) / 1000));
 
   const ns = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
-  const nextCueSecs = nextCue ? todSecs(nextCue.startTime) - ns : null;
+  // Next up: while a cue is live, counts down what's left of it (the stage
+  // monitor countdown); before the show, counts to the next cue's start.
+  const liveRemainingSecs = liveCue
+    ? cueDurationSecs(liveCue) - (liveCue.actualStartTime ? (now.getTime() - new Date(liveCue.actualStartTime).getTime()) / 1000 : 0)
+    : null;
+  const nextCueSecs = nextCue ? (liveRemainingSecs ?? todSecs(nextCue.startTime) - ns) : null;
 
   // Elapsed on the live cue measured from when it actually started (not the
   // scheduled clock), so the progress bar tracks real time-in-cue.
@@ -651,7 +709,7 @@ function AdminPage({ projects }: AdminPageProps) {
                   <div className="adm-next-label">NEXT UP</div>
                   <div className="adm-next-title">{nextCue.cueNumber}. {nextCue.title}</div>
                   <div className={`adm-next-countdown ${nextCueSecs < 60 ? 'adm-next-countdown--urgent' : ''}`}>
-                    {nextCueSecs > 0 ? `in ${fmtCountdown(nextCueSecs)}` : `${fmtCountdown(Math.abs(nextCueSecs))} ago`}
+                    {nextCueSecs > 0 ? `in ${fmtCountdown(nextCueSecs)}` : liveCue ? `now · +${fmtCountdown(Math.abs(nextCueSecs))} over` : `${fmtCountdown(Math.abs(nextCueSecs))} ago`}
                   </div>
                 </div>
               )}
@@ -747,6 +805,8 @@ function AdminPage({ projects }: AdminPageProps) {
               </>
             )}
           </div>
+
+          <LiveCueMini cue={liveCue} shown={liveOutOfView} remainingSecs={liveRemainingSecs} onJump={jumpToLive} />
 
           <DndContext
             sensors={sensors}

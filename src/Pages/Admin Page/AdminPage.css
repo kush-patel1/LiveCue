@@ -1100,6 +1100,18 @@
   letter-spacing: 0.02em;
 }
 
+/* Upcoming cards can be picked up anywhere; don't select text while dragging */
+.adm-card--draggable {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.adm-card--draggable .adm-inline-input { -webkit-user-select: text; user-select: text; cursor: text; }
+.adm-card--draggable .adm-act-btn,
+.adm-card--draggable .adm-card-edit-btn { cursor: pointer; }
+.adm-card--dragging, .adm-card--dragging * { cursor: grabbing !important; }
+
 /* Grip for dragging upcoming cards */
 .adm-card-grip {
   flex-shrink: 0;

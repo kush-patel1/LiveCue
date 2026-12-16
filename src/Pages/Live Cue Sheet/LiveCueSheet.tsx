@@ -10,6 +10,7 @@ import { Cue } from "../../Interfaces/Cue/Cue";
 import { CustomField, DEFAULT_FIELDS } from "../../Interfaces/CustomField/CustomField";
 import { db, collection, query, where, onSnapshot, doc, auth } from "../../Backend/firebase";
 import { projectCalendarDate } from "../../utils/projectDate";
+import { LiveCueMini, useOutOfView } from "../../Components/LiveCueMini/LiveCueMini";
 
 interface LiveCueSheetProps {
   projects: Project[];
@@ -39,7 +40,8 @@ function fmtDuration(startIso: string, endIso: string) {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
-function fmtCountdown(absSecs: number): string {
+function fmtCountdown(secs: number): string {
+  const absSecs = Math.floor(Math.abs(secs));
   const h = Math.floor(absSecs / 3600);
   const m = Math.floor((absSecs % 3600) / 60);
   const s = absSecs % 60;
@@ -145,7 +147,12 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
     return () => clearInterval(id);
   }, []);
 
-  // Auto-scroll live card into center view
+  const liveCueId = cues.find(c => c.isLive)?.id;
+  const liveOutOfView = useOutOfView(liveCardRef, `${liveCueId}-${loading}`);
+  const jumpToLive = () => liveCardRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+  // Auto-scroll live card into center view when the show moves on (not on
+  // every edit, so a viewer who scrolled ahead isn't pulled back)
   useEffect(() => {
     if (liveCardRef.current && scrollRef.current) {
       const card = liveCardRef.current;
@@ -154,7 +161,8 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
       const containerCenter = container.offsetWidth / 2;
       container.scrollTo({ left: cardCenter - containerCenter, behavior: 'smooth' });
     }
-  }, [cues]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveCueId, loading]);
 
   const sorted = [...cues].sort((a, b) => a.cueNumber - b.cueNumber);
   const liveIndex = sorted.findIndex(c => c.isLive);
@@ -165,6 +173,16 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
     ? sorted.slice(liveIndex + 1).find(c => !c.skipped)
     : sorted.find(c => !c.skipped && timeOfDaySecs(c.startTime) > ns);
   const nextIndex = nextCue ? sorted.indexOf(nextCue) : -1;
+
+  // Time in the live cue since it actually went live, and what's left of its
+  // planned length: the same countdown the stage monitor shows. "Up next"
+  // counts down with it.
+  const liveElapsedSecs = liveCue?.actualStartTime
+    ? Math.max(0, (now.getTime() - new Date(liveCue.actualStartTime).getTime()) / 1000)
+    : 0;
+  const liveRemainingSecs = liveCue
+    ? Math.max(0, timeOfDaySecs(liveCue.endTime) - timeOfDaySecs(liveCue.startTime)) - liveElapsedSecs
+    : null;
 
   if (loading) return <LoadingScreen />;
 
@@ -214,14 +232,16 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
           <span className="lcs-status-title">{liveCue.cueNumber} — {liveCue.title}</span>
           <span className="lcs-status-sep">·</span>
           <span className="lcs-status-meta">
-            +{fmtCountdown(Math.max(0, ns - timeOfDaySecs(liveCue.startTime)))} elapsed
+            {fmtCountdown(liveElapsedSecs)} elapsed
           </span>
           {nextCue && (
             <>
               <span className="lcs-status-sep">·</span>
               <span className="lcs-status-meta">
                 Up next: <strong>{nextCue.title}</strong>
-                {' '}in {fmtCountdown(Math.max(0, timeOfDaySecs(nextCue.startTime) - ns))}
+                {' '}{liveRemainingSecs != null && liveRemainingSecs < 0
+                  ? <span className="lcs-status-over">now · +{fmtCountdown(-liveRemainingSecs)} over</span>
+                  : <>in {fmtCountdown(Math.max(0, liveRemainingSecs ?? 0))}</>}
               </span>
             </>
           )}
@@ -256,6 +276,8 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
           </div>
         );
       })()}
+
+      <LiveCueMini cue={liveCue} shown={liveOutOfView} remainingSecs={liveRemainingSecs} onJump={jumpToLive} className="lcs-mini" />
 
       {/* ── Horizontal scroll track ── */}
       <div className="lcs-scroll-track" ref={scrollRef} tabIndex={0} role="region" aria-label="Cue sheet — scroll horizontally to view cues">

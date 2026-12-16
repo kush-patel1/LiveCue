@@ -239,6 +239,10 @@
 
 .lcs-card--past   { opacity: 0.55; }
 .lcs-card--skipped { opacity: 0.4; }
+.lcs-status-over { color: #ff6b61; font-weight: 600; }
+.lcs-mini { margin: 0 16px; }
+.lcs-mini .lcm-bar { margin: 10px 0 0; }
+@media (max-width: 640px) { .lcs-mini { margin: 0 10px; } }
 .lcs-card--skipped .lcs-card-title,
 .lcs-card--skipped .lcs-time-val { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); }
 .lcs-skipped-badge {
