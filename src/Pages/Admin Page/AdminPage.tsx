@@ -12,6 +12,7 @@ import { projectCalendarDate } from "../../utils/projectDate";
 import { LoadingScreen } from "../../Components/LoadingScreen/LoadingScreen";
 import { PrintableCueSheet } from "../../Components/PrintableCueSheet/PrintableCueSheet";
 import { usePlan } from "../../Hooks/usePlan";
+import { useAuthUid } from "../../Hooks/useAuthUid";
 import {
   DndContext, closestCenter, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, Modifier,
 } from "@dnd-kit/core";
@@ -218,7 +219,7 @@ function AdminPage({ projects }: AdminPageProps) {
   const shareUrl = `https://live-cue.com/#/LiveCueSheet/${projectId}`;
 
   // Live editing (owner/editor only; operators can run cues but not change them).
-  const uid = (JSON.parse(sessionStorage.getItem('CURRENT_USER') || 'null'))?.id ?? null;
+  const uid = useAuthUid();
   const { canEdit, canAddCue, canDragReorder } = usePlan(uid);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [toast, setToast] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);

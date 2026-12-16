@@ -8,7 +8,8 @@ import logo from '../../Assets/Logo/LIVECUE-Logo.png';
 import { Project } from "../../Interfaces/Project/Project";
 import { Cue } from "../../Interfaces/Cue/Cue";
 import { CustomField, DEFAULT_FIELDS } from "../../Interfaces/CustomField/CustomField";
-import { db, collection, query, where, onSnapshot, doc, auth } from "../../Backend/firebase";
+import { db, collection, query, where, onSnapshot, auth } from "../../Backend/firebase";
+import { useSharedProject } from "../../Hooks/useSharedProject";
 import { projectCalendarDate } from "../../utils/projectDate";
 import { LiveCueMini, useOutOfView } from "../../Components/LiveCueMini/LiveCueMini";
 
@@ -87,11 +88,12 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
   };
 
   // Real-time project listener — picks up broadcast messages instantly
+  // closes the page the moment the owner turns the live link off.
+  const { data: projectData, access } = useSharedProject(projectId);
   useEffect(() => {
-    if (!projectId) return;
-    return onSnapshot(doc(db, 'projects', projectId), snap => {
-      if (!snap.exists()) return;
-      const data = snap.data();
+    if (!projectData) { setProject(null); setBroadcast(null); return; }
+    {
+      const data = projectData;
       // Project metadata
       const fromProps = projects.find(p => p.firebaseID === projectId);
       setProject({
@@ -105,12 +107,15 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
       } else {
         setBroadcast(null);
       }
-    });
-  }, [projectId, projects]);
+    }
+  }, [projectData, projectId, projects]);
 
   // Real-time cues
+  // Only while the viewer may see this sheet: a cue listener isn't re-checked
+  // when the project's share switch changes, so it's closed here instead.
+  const canView = access === 'ok';
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !canView) { setCues([]); return; }
     const q = query(collection(db, 'cues'), where('projectRef', '==', projectId));
     return onSnapshot(q, snap => {
       setLoading(false);
@@ -138,8 +143,8 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
         };
       });
       setCues(updated);
-    });
-  }, [projectId]);
+    }, () => { setCues([]); setLoading(false); });
+  }, [projectId, canView]);
 
   // Live clock
   useEffect(() => {
@@ -184,7 +189,28 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
     ? Math.max(0, timeOfDaySecs(liveCue.endTime) - timeOfDaySecs(liveCue.startTime)) - liveElapsedSecs
     : null;
 
-  if (loading) return <LoadingScreen />;
+  if (access === 'off' || access === 'missing') {
+    return (
+      <div className="lcs-shell lcs-shell--closed">
+        <div className="lcs-closed-card" role="alert">
+          <img className="lcs-closed-logo" src={logo} alt="LiveCue" />
+          <h1 className="lcs-closed-title">
+            {access === 'off' ? 'This live link is turned off' : 'Cue sheet not found'}
+          </h1>
+          <p className="lcs-closed-text">
+            {access === 'off'
+              ? 'The show’s producer has made this cue sheet private. Ask them to turn the live link back on, or sign in if you’re on their team.'
+              : 'This link may be mistyped, or the cue sheet was deleted.'}
+          </p>
+          {!auth.currentUser && (
+            <button className="lcs-closed-btn" onClick={() => navigate('/login')}>Sign in</button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (loading || access === 'loading') return <LoadingScreen />;
 
   const fields = project?.fields || DEFAULT_FIELDS;
   const visibleFields = fields.filter(f => !hiddenFields.has(f.id));

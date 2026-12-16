@@ -14,6 +14,7 @@ import { projectCalendarDate } from '../../utils/projectDate';
 import { PrintableCueSheet } from '../../Components/PrintableCueSheet/PrintableCueSheet';
 import { exportCuesToCsv } from '../../utils/exportCsv';
 import { usePlan } from '../../Hooks/usePlan';
+import { useAuthUid } from '../../Hooks/useAuthUid';
 import { UpgradeModal, UpgradeFeature } from '../../Components/UpgradeModal/UpgradeModal';
 import dayjs from 'dayjs';
 import { db, collection, addDoc, query, where, doc, updateDoc, deleteDoc, onSnapshot, writeBatch, auth } from '../../Backend/firebase';
@@ -310,7 +311,7 @@ function CueInput({ projects }: CueInputProps) {
   const [showAIImport, setShowAIImport] = useState(false);
   const [upgradeFeature, setUpgradeFeature] = useState<UpgradeFeature | null>(null);
 
-  const uid = (JSON.parse(sessionStorage.getItem('CURRENT_USER') || 'null'))?.id ?? null;
+  const uid = useAuthUid();
   const { plan, canAddCue, canUseCustomFields, canDragReorder, canUseAIImport, canEdit, teamRole } = usePlan(uid);
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldType, setNewFieldType] = useState<'text' | 'time'>('text');
