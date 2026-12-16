@@ -19,7 +19,7 @@ A worker process has failed to exit gracefully and has been force exited. This i
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   13.16 |    14.29 |    6.79 |   12.42 |                                             
+All files                         |   13.25 |    14.28 |    6.89 |   12.48 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -50,7 +50,7 @@ All files                         |   13.16 |    14.29 |    6.79 |   12.42 |
   planLimits.ts                   |       0 |      100 |     100 |       0 | 10                                          
   stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-46                                        
  src/Demo                         |       0 |        0 |       0 |       0 |                                             
-  DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-342                                      
+  DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-325                                      
   DemoBanner.tsx                  |       0 |        0 |       0 |       0 | 14-28                                       
   DemoEditor.tsx                  |       0 |        0 |       0 |       0 | 14-216                                      
   DemoHub.tsx                     |       0 |        0 |       0 |       0 | 7-118                                       
@@ -84,7 +84,7 @@ All files                         |   13.16 |    14.29 |    6.79 |   12.42 |
  src/Pages/AcceptInvite           |       0 |        0 |       0 |       0 |                                             
   AcceptInvite.tsx                |       0 |        0 |       0 |       0 | 13-168                                      
  src/Pages/Admin Page             |       0 |        0 |       0 |       0 |                                             
-  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 18-641                                      
+  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 18-627                                      
  src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                                             
   AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39                                       
  src/Pages/Checkout               |       0 |        0 |       0 |       0 |                                             
@@ -137,5 +137,5 @@ All files                         |   13.16 |    14.29 |    6.79 |   12.42 |
 Test Suites: 1 failed, 2 passed, 3 total
 Tests:       185 passed, 185 total
 Snapshots:   0 total
-Time:        5.221 s
+Time:        5.337 s
 Ran all test suites.
