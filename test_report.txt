@@ -3,6 +3,7 @@
 > react-scripts test --coverage
 
 PASS src/Pages/Cue Input/cueTiming.test.ts
+PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/Pages/Admin Page/liveEdits.test.ts
 FAIL src/App.test.tsx
   ● Test suite failed to run
@@ -15,20 +16,20 @@ FAIL src/App.test.tsx
           at Array.map (<anonymous>)
       at Emittery.emit (node_modules/emittery/index.js:258:23)
 
-PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   15.95 |    16.04 |    9.86 |   15.09 |                                             
+All files                         |   15.65 |    15.93 |    9.56 |   14.87 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
-  App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
+  App.tsx                         |       0 |        0 |       0 |       0 | 22-40                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
   index.tsx                       |       0 |      100 |     100 |       0 | 7-20                                        
+  lazyPages.ts                    |       0 |        0 |       0 |       0 | 10-73                                       
   reportWebVitals.ts              |       0 |        0 |       0 |       0 | 3-10                                        
  src/Backend                      |       0 |        0 |       0 |       0 |                                             
-  firebase.js                     |       0 |        0 |       0 |       0 | 11-38                                       
+  firebase.js                     |       0 |        0 |       0 |       0 | 11-43                                       
  src/Components/ErrorBoundary     |       0 |        0 |       0 |       0 |                                             
   ErrorBoundary.tsx               |       0 |        0 |       0 |       0 | 12-42                                       
  src/Components/Header            |       0 |      100 |       0 |       0 |                                             
@@ -45,7 +46,7 @@ All files                         |   15.95 |    16.04 |    9.86 |   15.09 |
  src/Components/PrivateSheet      |       0 |        0 |       0 |       0 |                                             
   PrivateSheet.tsx                |       0 |        0 |       0 |       0 | 12-51                                       
  src/Components/ProtectedRoute    |       0 |        0 |       0 |       0 |                                             
-  ProtectedRoute.tsx              |       0 |        0 |       0 |       0 | 12-23                                       
+  ProtectedRoute.tsx              |       0 |        0 |       0 |       0 | 14-27                                       
  src/Components/TimerDisplay      |       0 |        0 |       0 |       0 |                                             
   TimerDisplay.tsx                |       0 |        0 |       0 |       0 | 12-69                                       
  src/Components/UpgradeModal      |       0 |        0 |       0 |       0 |                                             
@@ -109,16 +110,16 @@ All files                         |   15.95 |    16.04 |    9.86 |   15.09 |
   timeText.ts                     |     100 |      100 |     100 |     100 |                                             
   useAnchoredPopover.ts           |       0 |        0 |       0 |       0 | 8-48                                        
  src/Pages/Home Page              |       0 |        0 |       0 |       0 |                                             
-  HomePage.tsx                    |       0 |        0 |       0 |       0 | 31-711                                      
+  HomePage.tsx                    |       0 |        0 |       0 |       0 | 32-721                                      
  src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                                             
-  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 13-474                                      
+  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 14-477                                      
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                                             
   PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                                       
   TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                                       
  src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                                             
   LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 23-376                                      
  src/Pages/Login Page             |       0 |        0 |       0 |       0 |                                             
-  Login.tsx                       |       0 |        0 |       0 |       0 | 18-145                                      
+  Login.tsx                       |       0 |        0 |       0 |       0 | 18-150                                      
   LoginProps.ts                   |       0 |        0 |       0 |       0 |                                             
  src/Pages/NotFound               |       0 |        0 |       0 |       0 |                                             
   NotFound.tsx                    |       0 |        0 |       0 |       0 | 6-17                                        
@@ -127,12 +128,12 @@ All files                         |   15.95 |    16.04 |    9.86 |   15.09 |
  src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                                             
   SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-896                                      
  src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                                             
-  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-163                                      
+  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-164                                      
   SignUpProps.ts                  |       0 |        0 |       0 |       0 |                                             
  src/Pages/Timer                  |       0 |        0 |       0 |       0 |                                             
   TimerView.tsx                   |       0 |        0 |       0 |       0 | 12-69                                       
  src/Services/PlanService         |       0 |        0 |       0 |       0 |                                             
-  grantCheck.ts                   |       0 |        0 |       0 |       0 | 13-37                                       
+  grantCheck.ts                   |       0 |        0 |       0 |       0 | 14-58                                       
  src/Services/StripeService       |       0 |        0 |       0 |       0 |                                             
   continueToCheckout.ts           |       0 |        0 |       0 |       0 | 20-28                                       
   stripeService.ts                |       0 |        0 |       0 |       0 | 9-32                                        
@@ -148,5 +149,5 @@ All files                         |   15.95 |    16.04 |    9.86 |   15.09 |
 Test Suites: 1 failed, 4 passed, 5 total
 Tests:       238 passed, 238 total
 Snapshots:   0 total
-Time:        8.639 s
+Time:        6.375 s
 Ran all test suites.
