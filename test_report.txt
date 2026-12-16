@@ -2,6 +2,8 @@
 > starter_helpi@0.1.0 test
 > react-scripts test --coverage
 
+PASS src/Pages/Cue Input/cueTiming.test.ts
+PASS src/Pages/Admin Page/liveEdits.test.ts
 FAIL src/App.test.tsx
   ● Test suite failed to run
 
@@ -13,13 +15,12 @@ FAIL src/App.test.tsx
           at Array.map (<anonymous>)
       at Emittery.emit (node_modules/emittery/index.js:258:23)
 
-PASS src/Pages/Cue Input/cueTiming.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                           
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
-All files                         |   13.25 |    14.28 |    6.89 |   12.48 |                                             
+All files                         |    15.2 |    15.13 |    9.45 |    14.4 |                                             
  src                              |       0 |        0 |       0 |       0 |                                             
   App.tsx                         |       0 |      100 |       0 |       0 | 35-44                                       
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                                       
@@ -32,16 +33,20 @@ All files                         |   13.25 |    14.28 |    6.89 |   12.48 |
  src/Components/Header            |       0 |      100 |       0 |       0 |                                             
   Header.tsx                      |       0 |      100 |       0 |       0 | 7-12                                        
  src/Components/Icons             |       0 |        0 |       0 |       0 |                                             
-  Icons.tsx                       |       0 |        0 |       0 |       0 | 7-126                                       
+  Icons.tsx                       |       0 |        0 |       0 |       0 | 7-136                                       
+ src/Components/LiveCueMini       |       0 |        0 |       0 |       0 |                                             
+  LiveCueMini.tsx                 |       0 |        0 |       0 |       0 | 13-60                                       
  src/Components/LoadingScreen     |       0 |      100 |       0 |       0 |                                             
   CredentialLoadingScreen.tsx     |       0 |      100 |       0 |       0 | 4                                           
   LoadingScreen.tsx               |       0 |      100 |       0 |       0 | 4                                           
  src/Components/PrintableCueSheet |       0 |        0 |       0 |       0 |                                             
   PrintableCueSheet.tsx           |       0 |        0 |       0 |       0 | 13-61                                       
+ src/Components/PrivateSheet      |       0 |        0 |       0 |       0 |                                             
+  PrivateSheet.tsx                |       0 |        0 |       0 |       0 | 12-51                                       
  src/Components/ProtectedRoute    |       0 |        0 |       0 |       0 |                                             
   ProtectedRoute.tsx              |       0 |        0 |       0 |       0 | 12-23                                       
  src/Components/TimerDisplay      |       0 |        0 |       0 |       0 |                                             
-  TimerDisplay.tsx                |       0 |        0 |       0 |       0 | 12-68                                       
+  TimerDisplay.tsx                |       0 |        0 |       0 |       0 | 12-69                                       
  src/Components/UpgradeModal      |       0 |        0 |       0 |       0 |                                             
   UpgradeModal.tsx                |       0 |        0 |       0 |       0 | 23-99                                       
  src/Components/WelcomeModal      |       0 |        0 |       0 |       0 |                                             
@@ -58,9 +63,10 @@ All files                         |   13.25 |    14.28 |    6.89 |   12.48 |
   DemoTimer.tsx                   |       0 |        0 |       0 |       0 | 10-22                                       
   demoData.ts                     |       0 |      100 |       0 |       0 | 10-33                                       
  src/Hooks                        |       0 |        0 |       0 |       0 |                                             
+  useAuthReady.ts                 |       0 |        0 |       0 |       0 | 13-26                                       
   useDialog.ts                    |       0 |        0 |       0 |       0 | 4-47                                        
   usePageTitle.ts                 |       0 |        0 |       0 |       0 | 4-6                                         
-  usePlan.ts                      |       0 |        0 |       0 |       0 | 37-176                                      
+  usePlan.ts                      |       0 |        0 |       0 |       0 | 38-200                                      
  src/Interfaces/Comment           |       0 |        0 |       0 |       0 |                                             
   CueComment.ts                   |       0 |        0 |       0 |       0 |                                             
  src/Interfaces/Cue               |       0 |        0 |       0 |       0 |                                             
@@ -83,16 +89,17 @@ All files                         |   13.25 |    14.28 |    6.89 |   12.48 |
   UserProjectData.ts              |       0 |        0 |       0 |       0 |                                             
  src/Pages/AcceptInvite           |       0 |        0 |       0 |       0 |                                             
   AcceptInvite.tsx                |       0 |        0 |       0 |       0 | 13-168                                      
- src/Pages/Admin Page             |       0 |        0 |       0 |       0 |                                             
-  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 18-627                                      
+ src/Pages/Admin Page             |   24.19 |    16.37 |   23.59 |   23.86 |                                             
+  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 28-1042                                     
+  liveEdits.ts                    |   92.02 |    83.16 |    91.3 |   99.09 | 250                                         
  src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                                             
   AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39                                       
  src/Pages/Checkout               |       0 |        0 |       0 |       0 |                                             
   CheckoutSuccess.tsx             |       0 |        0 |       0 |       0 | 13-119                                      
  src/Pages/Contact Page           |       0 |        0 |       0 |       0 |                                             
   ContactPage.tsx                 |       0 |        0 |       0 |       0 | 10-219                                      
- src/Pages/Cue Input              |   30.02 |    29.98 |   18.36 |   29.48 |                                             
-  CueInput.tsx                    |       0 |        0 |       0 |       0 | 36-1407                                     
+ src/Pages/Cue Input              |   30.04 |    30.07 |   18.36 |    29.5 |                                             
+  CueInput.tsx                    |       0 |        0 |       0 |       0 | 36-1408                                     
   DurationPicker.tsx              |       0 |        0 |       0 |       0 | 6-184                                       
   ImportWizard.tsx                |       0 |        0 |       0 |       0 | 33-621                                      
   cueTiming.ts                    |   93.54 |    84.61 |     100 |     100 | 22-35,38,48-67,70,149                       
@@ -105,7 +112,7 @@ All files                         |   13.25 |    14.28 |    6.89 |   12.48 |
   PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                                       
   TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                                       
  src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                                             
-  LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 20-320                                      
+  LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 23-376                                      
  src/Pages/Login Page             |       0 |        0 |       0 |       0 |                                             
   Login.tsx                       |       0 |        0 |       0 |       0 | 18-145                                      
   LoginProps.ts                   |       0 |        0 |       0 |       0 |                                             
@@ -119,7 +126,7 @@ All files                         |   13.25 |    14.28 |    6.89 |   12.48 |
   SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-163                                      
   SignUpProps.ts                  |       0 |        0 |       0 |       0 |                                             
  src/Pages/Timer                  |       0 |        0 |       0 |       0 |                                             
-  TimerView.tsx                   |       0 |        0 |       0 |       0 | 10-51                                       
+  TimerView.tsx                   |       0 |        0 |       0 |       0 | 12-69                                       
  src/Services/PlanService         |       0 |        0 |       0 |       0 |                                             
   grantCheck.ts                   |       0 |        0 |       0 |       0 | 13-37                                       
  src/Services/StripeService       |       0 |        0 |       0 |       0 |                                             
@@ -134,8 +141,8 @@ All files                         |   13.25 |    14.28 |    6.89 |   12.48 |
   safeRedirect.ts                 |       0 |        0 |       0 |       0 | 10-17                                       
 ----------------------------------|---------|----------|---------|---------|---------------------------------------------
 
-Test Suites: 1 failed, 2 passed, 3 total
-Tests:       185 passed, 185 total
+Test Suites: 1 failed, 3 passed, 4 total
+Tests:       203 passed, 203 total
 Snapshots:   0 total
-Time:        5.337 s
+Time:        8.569 s
 Ran all test suites.
