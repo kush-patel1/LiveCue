@@ -527,23 +527,6 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
                   </div>
                 </div>
 
-                {/* AI imports */}
-                <div className="sp-usage-row">
-                  <div className="sp-usage-label">
-                    <span>AI imports this month</span>
-                    <span className="sp-usage-count">
-                      {planLimits.aiImportsPerMonth === 0
-                        ? 'Not included'
-                        : `0 / ${planLimits.aiImportsPerMonth}`}
-                    </span>
-                  </div>
-                  {planLimits.aiImportsPerMonth > 0 && (
-                    <div className="sp-usage-bar">
-                      <div className="sp-usage-fill" style={{ width: '0%' }} />
-                    </div>
-                  )}
-                </div>
-
                 {/* Feature flags */}
                 <div className="sp-plan-features">
                   {[
