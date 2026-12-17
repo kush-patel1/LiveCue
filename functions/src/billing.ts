@@ -23,7 +23,13 @@ export type PaidPlan = "pro" | "team";
 // with comma-separated lists in functions/.env.<project> or .env.local:
 //   STRIPE_PRO_PRICE_IDS=price_a,price_b
 //   STRIPE_TEAM_PRICE_IDS=price_c,price_d
-const LIVE_PRO_PRICE_IDS  = ["price_1Tor2ARtA2YJiCC59S2Og0jg", "price_1Tor2ARtA2YJiCC5YscCP21B"]; // monthly, yearly
+// Every Pro price ever sold stays listed so existing subscribers keep Pro.
+const LIVE_PRO_PRICE_IDS  = [
+  "price_1UnYiERtA2YJiCC5oXBfuAn1", // $20/month (current)
+  "price_1UnYpqRtA2YJiCC5w0xN1ss1", // $200/year (current)
+  "price_1Tor2ARtA2YJiCC59S2Og0jg", // $14/month (early adopter, no longer sold)
+  "price_1Tor2ARtA2YJiCC5YscCP21B", // $120/year (no longer sold)
+];
 const LIVE_TEAM_PRICE_IDS = ["price_1Tor27RtA2YJiCC5wgRSZeYR", "price_1Tor27RtA2YJiCC5Bu54fG86"]; // monthly, yearly
 
 function idsFromEnv(name: string, fallback: string[]): string[] {
