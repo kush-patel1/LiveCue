@@ -11,11 +11,11 @@ import { buildCheckoutUrl, paymentsEnabled, PlanPriceKey } from "../../Config/st
 
 const PLANS = {
   monthly: {
-    pro:  { price: "14", period: "per month",                 savings: "Save $48 with annual",   priceKey: "pro_monthly" },
+    pro:  { price: "20", period: "per month",                 savings: "Save $40 with annual",   priceKey: "pro_monthly" },
     team: { price: "39", period: "per month",                 savings: "Save $119 with annual",  priceKey: "team_monthly"},
   },
   annual: {
-    pro:  { price: "10", period: "per month, billed $120/yr", savings: "You're saving $48",      priceKey: "pro_annual"  },
+    pro:  { price: "16.67", period: "per month, billed $200/yr", savings: "You're saving $40",      priceKey: "pro_annual"  },
     team: { price: "29", period: "per month, billed $349/yr", savings: "You're saving $119",     priceKey: "team_annual" },
   },
 };
