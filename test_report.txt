@@ -17,11 +17,46 @@ FAIL src/App.test.tsx
 
 PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
-A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
+[0;33mOne of your dependencies, babel-preset-react-app, is importing the
+"@babel/plugin-proposal-private-property-in-object" package without
+declaring it in its dependencies. This is currently working because
+"@babel/plugin-proposal-private-property-in-object" is already in your
+node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
+
+babel-preset-react-app is part of the create-react-app project, [1mwhich
+is not maintianed anymore[0;33m. It is thus unlikely that this bug will
+ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
+your devDependencies to work around this error. This will make this message
+go away.[0m
+  
+[0;33mOne of your dependencies, babel-preset-react-app, is importing the
+"@babel/plugin-proposal-private-property-in-object" package without
+declaring it in its dependencies. This is currently working because
+"@babel/plugin-proposal-private-property-in-object" is already in your
+node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
+
+babel-preset-react-app is part of the create-react-app project, [1mwhich
+is not maintianed anymore[0;33m. It is thus unlikely that this bug will
+ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
+your devDependencies to work around this error. This will make this message
+go away.[0m
+  
+[0;33mOne of your dependencies, babel-preset-react-app, is importing the
+"@babel/plugin-proposal-private-property-in-object" package without
+declaring it in its dependencies. This is currently working because
+"@babel/plugin-proposal-private-property-in-object" is already in your
+node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
+
+babel-preset-react-app is part of the create-react-app project, [1mwhich
+is not maintianed anymore[0;33m. It is thus unlikely that this bug will
+ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
+your devDependencies to work around this error. This will make this message
+go away.[0m
+  
 ----------------------------------|---------|----------|---------|---------|-----------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s     
 ----------------------------------|---------|----------|---------|---------|-----------------------
-All files                         |    21.9 |    23.34 |   14.23 |   20.75 |                       
+All files                         |   21.29 |    22.79 |   13.96 |    20.2 |                       
  src                              |       0 |        0 |       0 |       0 |                       
   App.tsx                         |       0 |        0 |       0 |       0 | 22-40                 
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                 
@@ -50,11 +85,11 @@ All files                         |    21.9 |    23.34 |   14.23 |   20.75 |
  src/Components/TimerDisplay      |       0 |        0 |       0 |       0 |                       
   TimerDisplay.tsx                |       0 |        0 |       0 |       0 | 12-69                 
  src/Components/UpgradeModal      |       0 |        0 |       0 |       0 |                       
-  UpgradeModal.tsx                |       0 |        0 |       0 |       0 | 23-99                 
+  UpgradeModal.tsx                |       0 |        0 |       0 |       0 | 24-106                
  src/Components/WelcomeModal      |       0 |        0 |       0 |       0 |                       
   WelcomeModal.tsx                |       0 |        0 |       0 |       0 | 13-52                 
  src/Config                       |       0 |        0 |       0 |       0 |                       
-  planLimits.ts                   |       0 |      100 |     100 |       0 | 10                    
+  planLimits.ts                   |       0 |      100 |     100 |       0 | 11                    
   stripeLinks.ts                  |       0 |        0 |       0 |       0 | 6-46                  
  src/Demo                         |       0 |        0 |       0 |       0 |                       
   DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-325                
@@ -67,8 +102,9 @@ All files                         |    21.9 |    23.34 |   14.23 |   20.75 |
  src/Hooks                        |       0 |        0 |       0 |       0 |                       
   useAuthReady.ts                 |       0 |        0 |       0 |       0 | 13-26                 
   useDialog.ts                    |       0 |        0 |       0 |       0 | 4-47                  
+  useDisplayName.ts               |       0 |        0 |       0 |       0 | 15-97                 
   usePageTitle.ts                 |       0 |        0 |       0 |       0 | 4-6                   
-  usePlan.ts                      |       0 |        0 |       0 |       0 | 38-200                
+  usePlan.ts                      |       0 |        0 |       0 |       0 | 39-202                
  src/Interfaces/Comment           |       0 |        0 |       0 |       0 |                       
   CueComment.ts                   |       0 |        0 |       0 |       0 |                       
  src/Interfaces/Cue               |       0 |        0 |       0 |       0 |                       
@@ -110,7 +146,7 @@ All files                         |    21.9 |    23.34 |   14.23 |   20.75 |
   timeText.ts                     |     100 |      100 |     100 |     100 |                       
   useAnchoredPopover.ts           |       0 |        0 |       0 |       0 | 8-48                  
  src/Pages/Home Page              |       0 |        0 |       0 |       0 |                       
-  HomePage.tsx                    |       0 |        0 |       0 |       0 | 32-721                
+  HomePage.tsx                    |       0 |        0 |       0 |       0 | 33-742                
  src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                       
   LandingPage.tsx                 |       0 |        0 |       0 |       0 | 14-477                
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                       
@@ -119,16 +155,16 @@ All files                         |    21.9 |    23.34 |   14.23 |   20.75 |
  src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                       
   LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 23-376                
  src/Pages/Login Page             |       0 |        0 |       0 |       0 |                       
-  Login.tsx                       |       0 |        0 |       0 |       0 | 18-150                
+  Login.tsx                       |       0 |        0 |       0 |       0 | 18-149                
   LoginProps.ts                   |       0 |        0 |       0 |       0 |                       
  src/Pages/NotFound               |       0 |        0 |       0 |       0 |                       
   NotFound.tsx                    |       0 |        0 |       0 |       0 | 6-17                  
  src/Pages/Pricing Page           |       0 |        0 |       0 |       0 |                       
   PricingPage.tsx                 |       0 |        0 |       0 |       0 | 12-276                
  src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                       
-  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 30-896                
+  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 34-1012               
  src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                       
-  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-164                
+  SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-170                
   SignUpProps.ts                  |       0 |        0 |       0 |       0 |                       
  src/Pages/Timer                  |       0 |        0 |       0 |       0 |                       
   TimerView.tsx                   |       0 |        0 |       0 |       0 | 12-69                 
@@ -149,5 +185,5 @@ All files                         |    21.9 |    23.34 |   14.23 |   20.75 |
 Test Suites: 1 failed, 4 passed, 5 total
 Tests:       304 passed, 304 total
 Snapshots:   0 total
-Time:        5.961 s
+Time:        9.012 s
 Ran all test suites.
