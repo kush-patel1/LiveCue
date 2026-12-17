@@ -3,10 +3,11 @@
 //   Pro monthly  $20/mo   |  Pro yearly  $200/yr
 //   (Older $14/mo and $120/yr links are retired for new buyers; existing
 //    subscribers on those prices keep Pro, see functions/src/billing.ts.)
-//   Team monthly $39/mo   |  Team yearly $349/yr
+//   Team monthly $45/mo   |  Team yearly $429/yr  (not for sale yet; the
+//   team links below still point at the old $39/$349 prices)
 // ---------------------------------------------------------------------------
 export const PAYMENT_LINKS = {
-  pro_monthly:  "https://buy.stripe.com/5kQfZj2RYcLEfX582C18c08",
+  pro_monthly:  "https://buy.stripe.com/28E8wR3W2eTM9yHfv418c0a",
   pro_annual:   "https://buy.stripe.com/dRmfZj5065jcbGP2Ii18c09",
   team_monthly: "https://buy.stripe.com/9B64gBgIO2708uDdmW18c06",
   team_annual:  "https://buy.stripe.com/bJe6oJ64a8voaCLciS18c07",
