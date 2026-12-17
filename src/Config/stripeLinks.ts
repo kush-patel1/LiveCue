@@ -3,7 +3,7 @@
 //   Pro monthly  $20/mo   |  Pro yearly  $200/yr
 //   (Older $14/mo and $120/yr links are retired for new buyers; existing
 //    subscribers on those prices keep Pro, see functions/src/billing.ts.)
-//   Team monthly $45/mo   |  Team yearly $429/yr  (not for sale yet; the
+//   Team monthly $60/mo   |  Team yearly $670/yr  (not for sale yet; the
 //   team links below still point at the old $39/$349 prices)
 // ---------------------------------------------------------------------------
 export const PAYMENT_LINKS = {

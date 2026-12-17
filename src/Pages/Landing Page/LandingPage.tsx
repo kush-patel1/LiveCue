@@ -373,8 +373,8 @@ function LandingPage() {
 
           <div className="lp-price-card glass-card">
             <div className="lp-price-plan">Team</div>
-            <div className="lp-price-amount"><sup>$</sup>45</div>
-            <div className="lp-price-period">per month · $429/year</div>
+            <div className="lp-price-amount"><sup>$</sup>60</div>
+            <div className="lp-price-period">per month · $670/year</div>
             <div className="lp-price-divider" />
             <ul className="lp-price-features">
               <li>Everything in Pro</li>
