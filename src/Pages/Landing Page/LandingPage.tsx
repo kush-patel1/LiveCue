@@ -40,7 +40,7 @@ const FEATURES = [
   },
   {
     icon: <svg {...S}><path d="M12 3c-1 2.5-3.5 4-6 4.5 2.5.5 5 2 6 4.5 1-2.5 3.5-4 6-4.5-2.5-.5-5-2-6-4.5z"/><path d="M5 14c-.6 1.5-1.8 2.5-3.5 3 1.7.5 2.9 1.5 3.5 3 .6-1.5 1.8-2.5 3.5-3-1.7-.5-2.9-1.5-3.5-3z"/></svg>,
-    title: "AI Excel Import",
+    title: "AI Excel Import (Coming Soon)",
     desc: "Upload your existing spreadsheet. AI reads it and creates all your cues automatically.",
   },
   {
@@ -351,7 +351,7 @@ function LandingPage() {
             <ul className="lp-price-features lp-price-features--white">
               <li>Unlimited projects & cues</li>
               <li>Custom cue fields</li>
-              <li>AI Excel import (10/month)</li>
+              <li>AI Excel import (10/month) (Coming Soon)</li>
               <li>Live schedule drift</li>
               <li>Drag-to-reorder</li>
               <li>Shareable live view</li>
@@ -379,7 +379,7 @@ function LandingPage() {
             <ul className="lp-price-features">
               <li>Everything in Pro</li>
               <li>5 team seats</li>
-              <li>AI Excel import (50/month)</li>
+              <li>AI Excel import (50/month) (Coming Soon)</li>
               <li>Priority support</li>
             </ul>
             <button className="btn-price btn-price-outline btn-price-disabled" disabled>
