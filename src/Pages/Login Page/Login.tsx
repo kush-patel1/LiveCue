@@ -20,7 +20,6 @@ function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
     email: firebaseUser.email || "",
     firstName: "",
     lastName: "",
-    password: "",
   };
 }
 

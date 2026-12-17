@@ -15,6 +15,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { Cue } from '../../Interfaces/Cue/Cue';
 import { DEFAULT_FIELDS, getUserDefaultFields } from '../../Interfaces/CustomField/CustomField';
 import { usePlan } from '../../Hooks/usePlan';
+import { useDisplayName } from '../../Hooks/useDisplayName';
 import { loadAdminPage, loadCueInput, prefetchPages } from '../../lazyPages';
 import { UpgradeModal, UpgradeFeature } from '../../Components/UpgradeModal/UpgradeModal';
 import { WelcomeModal } from '../../Components/WelcomeModal/WelcomeModal';
@@ -67,7 +68,8 @@ function nextUpcomingProject(projects: Project[]): Project | null {
 const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUser }) => {
   usePageTitle("Projects");
   const navigate = useNavigate();
-  const { plan, canCreateProject, teamId, isTeamOwner } = usePlan(user?.id);
+  const { plan, canCreateProject, canUseCustomFields, canUseProjectDefaults, teamId, isTeamOwner } = usePlan(user?.id);
+  const displayName = useDisplayName();
   const isTeamMember = !!teamId && !isTeamOwner;
 
   // Warm up the editor and admin pages so opening a project is instant.
@@ -110,8 +112,20 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
 
   const [newProjectTitle, setNewProjectTitle] = useState('');
   const [newProjectDate, setNewProjectDate] = useState('');
-  const [newProjectStartTime, setNewProjectStartTime] = useState(() => localStorage.getItem('lc_default_start') || '');
-  const [newProjectEndTime, setNewProjectEndTime] = useState(() => localStorage.getItem('lc_default_end') || '');
+  const [newProjectStartTime, setNewProjectStartTime] = useState('');
+  const [newProjectEndTime, setNewProjectEndTime] = useState('');
+  const [creatingProject, setCreatingProject] = useState(false);
+
+  // Opens the New Project form. Saved default times (Settings) pre-fill it on
+  // Pro and Team only; Free starts blank.
+  const openNewProject = () => {
+    const useDefaults = canUseProjectDefaults();
+    setNewProjectTitle('');
+    setNewProjectDate('');
+    setNewProjectStartTime(useDefaults ? localStorage.getItem('lc_default_start') || '' : '');
+    setNewProjectEndTime(useDefaults ? localStorage.getItem('lc_default_end') || '' : '');
+    setShowModal(true);
+  };
 
   const getNextProjectID = () =>
     projects.length > 0 ? Math.max(...projects.map(p => p.projectID)) + 1 : 1;
@@ -125,7 +139,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       alert('Please fill in all fields.');
       return;
     }
-    if (!user) return;
+    if (!user || creatingProject) return;
 
     const startTime = new Date(`${newProjectDate}T${newProjectStartTime}:00`);
     const endTime = new Date(`${newProjectDate}T${newProjectEndTime}:00`);
@@ -137,7 +151,9 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       firebaseID: '',
       projectID: getNextProjectID(),
       title: newProjectTitle,
-      date: new Date(newProjectDate),
+      // Local midnight of the picked day. new Date("2026-12-20") would be UTC
+      // midnight, which is the evening of Dec 19 in the Americas.
+      date: new Date(`${newProjectDate}T00:00:00`),
       startTime,
       endTime,
       duration: new Date(0, 0, 0, Math.floor(durationMinutes / 60), durationMinutes % 60),
@@ -145,17 +161,23 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       cueAmount: 0,
       owner: user.id,
       ...(teamId ? { teamId } : {}),
-      fields: getUserDefaultFields(), // user's configured default cue fields
+      // The user's own default cue fields are Pro; Free always gets the standard set.
+      fields: canUseCustomFields() ? getUserDefaultFields() : DEFAULT_FIELDS,
       shareEnabled: true, // live cue sheet link is viewable by anyone with it
       folderId: currentFolderId, // create inside the folder currently being viewed
     };
 
+    setCreatingProject(true);
     try {
       const docRef = await addDoc(collection(db, 'projects'), newProject);
       newProject.firebaseID = docRef.id;
-      setProjects(prev => [...prev, newProject]);
+      // The projects listener usually delivers the new project before addDoc
+      // resolves. Only add it here if it has not, or it shows up twice.
+      setProjects(prev => prev.some(p => p.firebaseID === docRef.id) ? prev : [...prev, newProject]);
     } catch (err) {
       console.error('Error adding project:', err);
+    } finally {
+      setCreatingProject(false);
     }
 
     setShowModal(false);
@@ -253,7 +275,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
 
   function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser | null): User | null {
     if (!firebaseUser) return null;
-    return { id: firebaseUser.uid, email: firebaseUser.email || '', firstName: '', lastName: '', password: '' };
+    return { id: firebaseUser.uid, email: firebaseUser.email || '', firstName: '', lastName: '' };
   }
 
   // Signed-in uid; undefined until Firebase Auth reports in.
@@ -347,7 +369,6 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
 
   if (loading) return <LoadingScreen />;
 
-  const displayName = auth.currentUser?.displayName || '';
   const firstName = displayName.split(' ')[0] || '';
   const initials = displayName
     .split(' ')
@@ -401,7 +422,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
               {nextProject && nextDays !== null && ` · next event in ${nextDays === 0 ? 'today' : `${nextDays} day${nextDays !== 1 ? 's' : ''}`}`}
             </div>
           </div>
-          <button className="hp-btn-new" onClick={() => canCreateProject(projects.length) ? setShowModal(true) : setUpgradeFeature('projects')}>
+          <button className="hp-btn-new" onClick={() => canCreateProject(projects.length) ? openNewProject() : setUpgradeFeature('projects')}>
             + New Project
           </button>
         </div>
@@ -685,7 +706,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
         <WelcomeModal
           plan={plan}
           firstName={firstName}
-          onCreateProject={() => { dismissWelcome(); setShowModal(true); }}
+          onCreateProject={() => { dismissWelcome(); openNewProject(); }}
           onClose={dismissWelcome}
         />
       )}
@@ -719,7 +740,9 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24 }}>
               <button className="confirm-btn-cancel" onClick={() => setShowModal(false)}>Cancel</button>
-              <button className="hp-btn-create" onClick={handleAddProject}>Create Project</button>
+              <button className="hp-btn-create" onClick={handleAddProject} disabled={creatingProject}>
+                {creatingProject ? 'Creating…' : 'Create Project'}
+              </button>
             </div>
           </div>
         </div>
