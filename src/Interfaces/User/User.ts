@@ -5,7 +5,7 @@ export interface User {
   firstName: string;
   lastName: string;
   email: string;
-  password: string;
+  // No password field: Firebase Auth alone holds credentials. Never add one.
   plan?: Plan;
   planOverride?: Plan;
   planExpiry?: string;

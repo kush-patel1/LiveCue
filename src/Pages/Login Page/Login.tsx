@@ -1,4 +1,4 @@
-import React, { FormEvent, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import "./Login.css";
 import { LoginPageProps } from "./LoginProps";
@@ -7,12 +7,12 @@ import { CredentialLoadingScreen } from "../../Components/LoadingScreen/Credenti
 import { auth } from "../../Backend/firebase";
 import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { applyGrantIfExists, sendVerificationIfPending } from "../../Services/PlanService/grantCheck";
-import { claimMyInvite } from "../../Services/TeamService/teamService";
+import { runPostSignInChecks } from "../../Services/PlanService/grantCheck";
 import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
 import { User as FirebaseUser } from "firebase/auth";
 import { User } from "../../Interfaces/User/User";
 import { safeRedirect } from "../../utils/safeRedirect";
+import { loadHomePage, prefetchPages } from "../../lazyPages";
 
 function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
   return {
@@ -20,7 +20,6 @@ function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
     email: firebaseUser.email || "",
     firstName: "",
     lastName: "",
-    password: "",
   };
 }
 
@@ -35,6 +34,9 @@ function Login({ setUser }: LoginPageProps): React.JSX.Element {
   const [resetSending, setResetSending] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  // Fetch the dashboard's code while the person types, so it opens at once.
+  useEffect(() => { prefetchPages(loadHomePage); }, []);
 
   async function handleForgotPassword() {
     setResetMsg("");
@@ -76,23 +78,19 @@ function Login({ setUser }: LoginPageProps): React.JSX.Element {
     setLoading(true);
     try {
       const credential = await signInWithEmailAndPassword(auth, email, password);
-      // Comp grants and team invites run in the background so they never hold
-      // up sign-in (each is a Cloud Function call, slow on a cold start or a
-      // phone connection). The plan and team listeners pick up the result.
-      const signedIn = credential.user;
-      void Promise.all([
-        applyGrantIfExists(signedIn.uid, signedIn.email ?? email),
-        claimMyInvite(), // auto-join a team if this email was invited
-      ]).then(([grantReason, claim]) =>
-        // Grants and invites need a verified email; send the link if one is waiting.
-        sendVerificationIfPending(signedIn, grantReason, claim.reason),
-      ).catch(() => {});
+      // Grant claim, team-invite claim and verification email. These call
+      // Cloud Functions (slow on a cold start), so they run in the background:
+      // usePlan picks up any plan or team change live. Only the "Buy" flow
+      // waits, so checkout sees a freshly applied grant or team.
+      const checks = runPostSignInChecks(credential.user);
+      const plan = searchParams.get("plan");
+      if (plan) await checks;
       const appUser = mapFirebaseUserToAppUser(credential.user);
       sessionStorage.setItem("CURRENT_USER", JSON.stringify(appUser));
       setUser(appUser);
       // Came from a "Buy" button: go straight on to Stripe checkout.
       const next = await continueToCheckout(
-        searchParams.get("plan"), credential.user.uid, credential.user.email ?? email,
+        plan, credential.user.uid, credential.user.email ?? email,
         safeRedirect(searchParams.get("redirect")),
       );
       if (next) navigate(next);

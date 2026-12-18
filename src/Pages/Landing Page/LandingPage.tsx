@@ -5,6 +5,7 @@ import { usePageTitle } from "../../Hooks/usePageTitle";
 import "./LandingPage.css";
 import logo from "../../Assets/Logo/LIVECUE-Logo.png";
 import { clickable } from "../../utils/clickable";
+import { loadLogin, loadSignUp, prefetchPages } from "../../lazyPages";
 import { auth } from "../../Backend/firebase";
 import { PlanPriceKey } from "../../Config/stripeLinks";
 import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
@@ -39,7 +40,7 @@ const FEATURES = [
   },
   {
     icon: <svg {...S}><path d="M12 3c-1 2.5-3.5 4-6 4.5 2.5.5 5 2 6 4.5 1-2.5 3.5-4 6-4.5-2.5-.5-5-2-6-4.5z"/><path d="M5 14c-.6 1.5-1.8 2.5-3.5 3 1.7.5 2.9 1.5 3.5 3 .6-1.5 1.8-2.5 3.5-3-1.7-.5-2.9-1.5-3.5-3z"/></svg>,
-    title: "AI Excel Import",
+    title: "AI Excel Import (Coming Soon)",
     desc: "Upload your existing spreadsheet. AI reads it and creates all your cues automatically.",
   },
   {
@@ -148,6 +149,8 @@ const REVIEWS = [
 
 function LandingPage() {
   usePageTitle("Live Event Cue Management");
+  // Most visitors go on to log in or sign up: fetch those pages' code early.
+  useEffect(() => { prefetchPages(loadLogin, loadSignUp); }, []);
   const navigate = useNavigate();
 
   // Firebase keeps people signed in across visits, so show it: otherwise a
@@ -342,13 +345,13 @@ function LandingPage() {
             <div className="lp-price-badge">Most Popular</div>
           <div className="lp-price-card lp-price-card--featured glass-card glass-card--glow">
             <div className="lp-price-plan lp-price-plan--accent">Pro</div>
-            <div className="lp-price-amount lp-price-amount--white"><sup>$</sup>14</div>
-            <div className="lp-price-period lp-price-period--dim">per month · $120/year</div>
+            <div className="lp-price-amount lp-price-amount--white"><sup>$</sup>20</div>
+            <div className="lp-price-period lp-price-period--dim">per month · $200/year</div>
             <div className="lp-price-divider lp-price-divider--dim" />
             <ul className="lp-price-features lp-price-features--white">
               <li>Unlimited projects & cues</li>
               <li>Custom cue fields</li>
-              <li>AI Excel import (10/month)</li>
+              <li>AI Excel import (10/month) (Coming Soon)</li>
               <li>Live schedule drift</li>
               <li>Drag-to-reorder</li>
               <li>Shareable live view</li>
@@ -357,7 +360,7 @@ function LandingPage() {
               Start Pro
             </button>
             <button className="lp-price-alt" onClick={() => buyPro("pro_annual")}>
-              or $120/year (save $48)
+              or $200/year (save $40)
             </button>
             {signedIn && (
               <p className="lp-price-account">
@@ -370,13 +373,13 @@ function LandingPage() {
 
           <div className="lp-price-card glass-card">
             <div className="lp-price-plan">Team</div>
-            <div className="lp-price-amount"><sup>$</sup>39</div>
-            <div className="lp-price-period">per month · $349/year</div>
+            <div className="lp-price-amount"><sup>$</sup>60</div>
+            <div className="lp-price-period">per month · $670/year</div>
             <div className="lp-price-divider" />
             <ul className="lp-price-features">
               <li>Everything in Pro</li>
               <li>5 team seats</li>
-              <li>AI Excel import (50/month)</li>
+              <li>AI Excel import (50/month) (Coming Soon)</li>
               <li>Priority support</li>
             </ul>
             <button className="btn-price btn-price-outline btn-price-disabled" disabled>

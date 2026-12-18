@@ -11,18 +11,18 @@ import { buildCheckoutUrl, paymentsEnabled, PlanPriceKey } from "../../Config/st
 
 const PLANS = {
   monthly: {
-    pro:  { price: "14", period: "per month",                 savings: "Save $48 with annual",   priceKey: "pro_monthly" },
-    team: { price: "39", period: "per month",                 savings: "Save $119 with annual",  priceKey: "team_monthly"},
+    pro:  { price: "20", period: "per month",                 savings: "Save $40 with annual",   priceKey: "pro_monthly" },
+    team: { price: "60", period: "per month",                 savings: "Save $50 with annual",   priceKey: "team_monthly"},
   },
   annual: {
-    pro:  { price: "10", period: "per month, billed $120/yr", savings: "You're saving $48",      priceKey: "pro_annual"  },
-    team: { price: "29", period: "per month, billed $349/yr", savings: "You're saving $119",     priceKey: "team_annual" },
+    pro:  { price: "16.67", period: "per month, billed $200/yr", savings: "You're saving $40",      priceKey: "pro_annual"  },
+    team: { price: "55.83", period: "per month, billed $670/yr", savings: "You're saving $50",      priceKey: "team_annual" },
   },
 };
 
 const DEMO_FEATURES  = ["A sample show, ready to run","Cue editor with custom fields","Live admin view with timer","Shareable live cue sheet"];
-const PRO_FEATURES   = ["Unlimited projects","Unlimited cues","Custom cue fields per project","Drag-to-reorder with auto time cascade","Live schedule drift indicators","AI Excel import (10/month)","Shareable live cue sheet","Viewer field show/hide controls"];
-const TEAM_FEATURES  = ["Everything in Pro","5 team seats","AI Excel import (50/month)","Priority support","Team billing management"];
+const PRO_FEATURES   = ["Unlimited projects","Unlimited cues","Custom cue fields per project","Drag-to-reorder with auto time cascade","Live schedule drift indicators","AI Excel import (10/month) (Coming Soon)","Shareable live cue sheet","Viewer field show/hide controls"];
+const TEAM_FEATURES  = ["Everything in Pro","5 team seats","AI Excel import (50/month) (Coming Soon)","Priority support","Team billing management"];
 
 const CHECK = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -218,7 +218,7 @@ function PricingPage() {
           <div className="pp-faq-grid">
             {[
               { q: "Can I switch plans anytime?",           a: "Yes. Upgrade, downgrade, or cancel at any time. Billing adjusts automatically at your next cycle." },
-              { q: "What counts as an AI import?",          a: "Each time you upload a spreadsheet and generate cues from it counts as one import. Previewing without confirming does not count." },
+              { q: "What counts as an AI import? (Coming Soon)",          a: "Each time you upload a spreadsheet and generate cues from it counts as one import. Previewing without confirming does not count." },
               { q: "Do viewers need an account?",           a: "No. Anyone with the shareable link can view the live cue sheet without signing up or logging in." },
               { q: "Can I try it before paying?",           a: "Yes. The demo has a sample show you can edit and run live, with no account needed." },
               { q: "Is my data secure?",                    a: "All data is stored in Firebase (Google Cloud infrastructure) with per-user access controls. Your cue sheets are private to your account." },

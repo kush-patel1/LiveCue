@@ -9,8 +9,10 @@ import { Project } from '../../Interfaces/Project/Project';
 import {
   auth, db, collection, getDocs, query, where, deleteDoc, doc,
   updateEmail, updatePassword, deleteUser,
-  reauthenticateWithCredential, EmailAuthProvider, updateProfile,
+  reauthenticateWithCredential, EmailAuthProvider,
 } from '../../Backend/firebase';
+import { useDisplayName, saveDisplayName, splitDisplayName } from '../../Hooks/useDisplayName';
+import { UpgradeModal, UpgradeFeature } from '../../Components/UpgradeModal/UpgradeModal';
 import { getDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { usePlan } from '../../Hooks/usePlan';
@@ -24,7 +26,31 @@ interface SettingsPageProps {
   setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
 }
 
-type ReauthAction = 'email' | 'password' | 'delete-account' | null;
+type ReauthAction = 'email' | 'delete-account' | null;
+
+// Plain-language messages for Firebase Auth errors on the password form.
+// Never echoes the password itself.
+function passwordErrorMessage(code: string | undefined, duringReauth: boolean): string {
+  switch (code) {
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+      return 'Your current password is incorrect.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Wait a few minutes and try again.';
+    case 'auth/weak-password':
+      return 'That new password is too weak. Use at least 7 characters.';
+    case 'auth/password-does-not-meet-requirements':
+      return 'That new password does not meet the password requirements. Try a longer one with a mix of letters, numbers and symbols.';
+    case 'auth/requires-recent-login':
+    case 'auth/user-token-expired':
+      return 'For security, please log out and back in, then try again.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your connection and try again.';
+    default:
+      return duringReauth ? 'Could not verify your current password.' : 'Could not update your password. Please try again.';
+  }
+}
 
 function SettingsPage({ projects, setProjects }: SettingsPageProps) {
   usePageTitle("Settings");
@@ -33,7 +59,12 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
   const {
     plan, loading: planLoading, hasStripeSubscription, teamId, isTeamOwner,
     planExpiry, billingInterval, subscriptionStatus, cancelAtPeriodEnd,
+    canUseCustomFields, canUseProjectDefaults,
   } = usePlan(currentUser?.uid);
+  const canEditDefaultFields = canUseCustomFields();
+  const canEditDefaultTimes = canUseProjectDefaults();
+  const [upgradeFeature, setUpgradeFeature] = useState<UpgradeFeature | null>(null);
+  const displayName = useDisplayName();
   const [portalLoading, setPortalLoading] = useState(false);
 
   // Back from the Stripe billing portal (return_url has ?billing=updated):
@@ -76,8 +107,13 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName]   = useState('');
   const [newEmail, setNewEmail]   = useState('');
+  const [nameTouched, setNameTouched] = useState(false);
+  const [savingName, setSavingName] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
 
   // ── Project defaults ───────────────────────────────────────────────────────
   const [defaultStart, setDefaultStart] = useState(() => localStorage.getItem('lc_default_start') || '09:00');
@@ -87,11 +123,18 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
   const [defaultFields, setDefaultFields] = useState<CustomField[]>(() => getUserDefaultFields());
   const [newFieldLabel, setNewFieldLabel] = useState('');
 
-  const renameDefaultField = (id: string, label: string) =>
+  // Editing the default cue fields is Pro (same gate as custom fields on a
+  // cue sheet). Free users see the standard set read-only.
+  const renameDefaultField = (id: string, label: string) => {
+    if (!canEditDefaultFields) return;
     setDefaultFields(prev => prev.map(f => f.id === id ? { ...f, label } : f));
-  const removeDefaultField = (id: string) =>
+  };
+  const removeDefaultField = (id: string) => {
+    if (!canEditDefaultFields) { setUpgradeFeature('customFields'); return; }
     setDefaultFields(prev => prev.filter(f => f.id !== id));
+  };
   const addDefaultField = () => {
+    if (!canEditDefaultFields) { setUpgradeFeature('customFields'); return; }
     const label = newFieldLabel.trim();
     if (!label) return;
     setDefaultFields(prev => [...prev, { id: `field_${Date.now()}`, label, type: 'text' }]);
@@ -99,6 +142,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
   };
   const resetDefaultFields = () => setDefaultFields(DEFAULT_FIELDS);
   const handleSaveDefaultFields = () => {
+    if (!canEditDefaultFields) { setUpgradeFeature('customFields'); return; }
     const cleaned = defaultFields.map(f => ({ ...f, label: f.label.trim() })).filter(f => f.label);
     if (cleaned.length === 0) { flash('Add at least one field before saving.', false); return; }
     saveUserDefaultFields(cleaned);
@@ -113,13 +157,23 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
   // ── Feedback ──────────────────────────────────────────────────────────────
   const [feedback, setFeedback] = useState<{ msg: string; ok: boolean } | null>(null);
 
+  // Fill the name fields from the current display name (which falls back to
+  // the sign-up first/last name) until the person starts typing.
   useEffect(() => {
-    if (!currentUser) return;
-    const parts = (currentUser.displayName || '').split(' ');
-    setFirstName(parts[0] || '');
-    setLastName(parts.slice(1).join(' ') || '');
-    setNewEmail(currentUser.email || '');
-  }, [currentUser]);
+    if (nameTouched) return;
+    const { firstName: f, lastName: l } = splitDisplayName(displayName);
+    setFirstName(f);
+    setLastName(l);
+  }, [displayName, nameTouched]);
+
+  useEffect(() => {
+    if (currentUser?.email) setNewEmail(currentUser.email);
+  }, [currentUser?.email]);
+
+  // Free accounts never see saved custom defaults: show the standard set.
+  useEffect(() => {
+    if (!planLoading && !canEditDefaultFields) setDefaultFields(DEFAULT_FIELDS);
+  }, [planLoading, canEditDefaultFields]);
 
   useEffect(() => {
     if (!teamId) { setTeamData(null); return; }
@@ -232,11 +286,15 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
 
   // ── Save display name ──────────────────────────────────────────────────────
   const handleSaveName = async () => {
-    if (!currentUser) return;
+    if (!currentUser || savingName) return;
+    if (!firstName.trim() && !lastName.trim()) { flash('Enter a first or last name.', false); return; }
+    setSavingName(true);
     try {
-      await updateProfile(currentUser, { displayName: `${firstName} ${lastName}`.trim() });
+      await saveDisplayName(firstName, lastName);
+      setNameTouched(false);
       flash('Display name updated.');
     } catch { flash('Failed to update name.', false); }
+    finally { setSavingName(false); }
   };
 
   // ── Change email (requires reauth) ────────────────────────────────────────
@@ -245,11 +303,39 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
     setReauthAction('email');
   };
 
+  // Change password: the current password is checked by Firebase Auth
+  // (reauthenticateWithCredential) and then the new one is set with
+  // updatePassword. Neither is stored, logged, or sent anywhere else, and all
+  // three fields are cleared as soon as the attempt finishes.
   const handleSavePassword = async () => {
-    if (!newPassword) return;
-    if (newPassword !== confirmPassword) { flash('Passwords do not match.', false); return; }
-    if (newPassword.length < 6) { flash('Password must be at least 6 characters.', false); return; }
-    setReauthAction('password');
+    setPasswordError('');
+    if (!currentUser?.email || savingPassword) return;
+    if (!currentPassword) { setPasswordError('Enter your current password.'); return; }
+    if (newPassword.length < 7) { setPasswordError('New password must be at least 7 characters.'); return; }
+    if (newPassword !== confirmPassword) { setPasswordError('New passwords do not match.'); return; }
+    if (newPassword === currentPassword) { setPasswordError('New password must be different from your current one.'); return; }
+
+    setSavingPassword(true);
+    try {
+      const cred = EmailAuthProvider.credential(currentUser.email, currentPassword);
+      await reauthenticateWithCredential(currentUser, cred);
+    } catch (e: any) {
+      setPasswordError(passwordErrorMessage(e?.code, true));
+      setCurrentPassword('');
+      setSavingPassword(false);
+      return;
+    }
+    try {
+      await updatePassword(currentUser, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      flash('Password updated.');
+    } catch (e: any) {
+      setPasswordError(passwordErrorMessage(e?.code, false));
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   // ── Confirm reauth and execute pending action ──────────────────────────────
@@ -263,13 +349,6 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
         await updateEmail(currentUser!, newEmail);
         flash('Email updated.');
       } catch (e: any) { flash(e.message || 'Failed to update email.', false); }
-    } else if (reauthAction === 'password') {
-      try {
-        await updatePassword(currentUser!, newPassword);
-        setNewPassword('');
-        setConfirmPassword('');
-        flash('Password updated.');
-      } catch (e: any) { flash(e.message || 'Failed to update password.', false); }
     } else if (reauthAction === 'delete-account') {
       try {
         // Delete all projects and their cues
@@ -291,6 +370,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
 
   // ── Save project defaults ──────────────────────────────────────────────────
   const handleSaveDefaults = () => {
+    if (!canEditDefaultTimes) { setUpgradeFeature('projectDefaults'); return; }
     localStorage.setItem('lc_default_start', defaultStart);
     localStorage.setItem('lc_default_end', defaultEnd);
     flash('Default times saved.');
@@ -332,7 +412,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
         </nav>
         <div className="hp-sb-footer">
           {(() => {
-            const dn = currentUser?.displayName || '';
+            const dn = displayName;
             const initials = dn.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || (currentUser?.email?.[0].toUpperCase() ?? '?');
             return (
               <div className="hp-sb-user">
@@ -445,23 +525,6 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
                       }}
                     />
                   </div>
-                </div>
-
-                {/* AI imports */}
-                <div className="sp-usage-row">
-                  <div className="sp-usage-label">
-                    <span>AI imports this month</span>
-                    <span className="sp-usage-count">
-                      {planLimits.aiImportsPerMonth === 0
-                        ? 'Not included'
-                        : `0 / ${planLimits.aiImportsPerMonth}`}
-                    </span>
-                  </div>
-                  {planLimits.aiImportsPerMonth > 0 && (
-                    <div className="sp-usage-bar">
-                      <div className="sp-usage-fill" style={{ width: '0%' }} />
-                    </div>
-                  )}
                 </div>
 
                 {/* Feature flags */}
@@ -683,12 +746,14 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
               <div className="sp-card-title">Display Name</div>
               <div className="sp-card-desc">This name is visible only to you.</div>
               <div className="sp-inline-fields">
-                <input className="sp-input" placeholder="First name" value={firstName}
-                  onChange={e => setFirstName(e.target.value)} />
-                <input className="sp-input" placeholder="Last name" value={lastName}
-                  onChange={e => setLastName(e.target.value)} />
+                <input className="sp-input" placeholder="First name" value={firstName} autoComplete="given-name"
+                  onChange={e => { setNameTouched(true); setFirstName(e.target.value); }} />
+                <input className="sp-input" placeholder="Last name" value={lastName} autoComplete="family-name"
+                  onChange={e => { setNameTouched(true); setLastName(e.target.value); }} />
               </div>
-              <button className="sp-btn-save" onClick={handleSaveName}>Save Name</button>
+              <button className="sp-btn-save" onClick={handleSaveName} disabled={savingName}>
+                {savingName ? 'Saving…' : 'Save Name'}
+              </button>
             </div>
 
             {/* Change email */}
@@ -706,15 +771,26 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
             {/* Change password */}
             <div className="sp-card">
               <div className="sp-card-title">Password</div>
-              <div className="sp-card-desc">Choose a strong password with at least 6 characters.</div>
-              <input className="sp-input" type="password" placeholder="New password"
-                value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-              <input className="sp-input" type="password" placeholder="Confirm new password"
-                value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
-                style={{ marginTop: 8 }} />
-              <button className="sp-btn-save" onClick={handleSavePassword} disabled={!newPassword}>
-                Update Password
-              </button>
+              <div className="sp-card-desc">Enter your current password, then choose a new one with at least 7 characters.</div>
+              <form className="sp-password-form" onSubmit={e => { e.preventDefault(); handleSavePassword(); }}>
+                {/* Hidden username lets password managers file the new password under the right account. */}
+                <input type="text" name="username" autoComplete="username" value={currentUser?.email ?? ''}
+                  readOnly hidden />
+                <input className="sp-input" type="password" placeholder="Current password" name="current-password"
+                  autoComplete="current-password" aria-label="Current password"
+                  value={currentPassword} onChange={e => { setCurrentPassword(e.target.value); setPasswordError(''); }} />
+                <input className="sp-input" type="password" placeholder="New password" name="new-password"
+                  autoComplete="new-password" aria-label="New password"
+                  value={newPassword} onChange={e => { setNewPassword(e.target.value); setPasswordError(''); }} />
+                <input className="sp-input" type="password" placeholder="Confirm new password" name="confirm-new-password"
+                  autoComplete="new-password" aria-label="Confirm new password"
+                  value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); setPasswordError(''); }} />
+                {passwordError && <div className="sp-field-error" role="alert">{passwordError}</div>}
+                <button className="sp-btn-save" type="submit"
+                  disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}>
+                  {savingPassword ? 'Updating…' : 'Update Password'}
+                </button>
+              </form>
             </div>
           </div>
 
@@ -741,25 +817,35 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
           <div className="sp-section">
             <div className="sp-section-label">Project Defaults</div>
             <div className="sp-card">
-              <div className="sp-card-title">Default Event Times</div>
+              <div className="sp-card-title">
+                Default Event Times
+                {!canEditDefaultTimes && <span className="sp-pro-badge">Pro</span>}
+              </div>
               <div className="sp-card-desc">Pre-filled start and end times when creating a new project.</div>
               <div className="sp-inline-fields">
                 <div className="sp-field-group">
                   <label className="sp-field-label">Start Time</label>
-                  <input className="sp-input" type="time" value={defaultStart}
+                  <input className="sp-input" type="time" value={defaultStart} disabled={!canEditDefaultTimes}
                     onChange={e => setDefaultStart(e.target.value)} />
                 </div>
                 <div className="sp-field-group">
                   <label className="sp-field-label">End Time</label>
-                  <input className="sp-input" type="time" value={defaultEnd}
+                  <input className="sp-input" type="time" value={defaultEnd} disabled={!canEditDefaultTimes}
                     onChange={e => setDefaultEnd(e.target.value)} />
                 </div>
               </div>
-              <button className="sp-btn-save" onClick={handleSaveDefaults}>Save Defaults</button>
+              {canEditDefaultTimes ? (
+                <button className="sp-btn-save" onClick={handleSaveDefaults}>Save Defaults</button>
+              ) : (
+                <button className="sp-btn-upgrade" onClick={() => setUpgradeFeature('projectDefaults')}>Upgrade to set defaults</button>
+              )}
             </div>
 
             <div className="sp-card">
-              <div className="sp-card-title">Default Cue Fields</div>
+              <div className="sp-card-title">
+                Default Cue Fields
+                {!canEditDefaultFields && <span className="sp-pro-badge">Pro</span>}
+              </div>
               <div className="sp-card-desc">
                 The columns every new cue sheet starts with. Set them once so you don't have to
                 delete the standard fields and re-add your own each time.
@@ -772,16 +858,17 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
                       className="sp-input sp-field-input"
                       value={f.label}
                       aria-label="Field name"
+                      readOnly={!canEditDefaultFields}
                       onChange={(e) => renameDefaultField(f.id, e.target.value)}
                     />
-                    <button
+                    {canEditDefaultFields && <button
                       className="sp-field-remove"
                       onClick={() => removeDefaultField(f.id)}
                       title="Remove field"
                       aria-label={`Remove ${f.label || 'field'}`}
                     >
                       <IconTrash size={15} />
-                    </button>
+                    </button>}
                   </div>
                 ))}
                 {defaultFields.length === 0 && (
@@ -789,6 +876,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
                 )}
               </div>
 
+              {canEditDefaultFields ? (<>
               <div className="sp-field-add">
                 <input
                   className="sp-input"
@@ -806,6 +894,13 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
                 <button className="sp-btn-save" onClick={handleSaveDefaultFields}>Save Cue Fields</button>
                 <button className="sp-btn-text" onClick={resetDefaultFields}>Reset to standard</button>
               </div>
+              </>) : (
+                <div className="sp-field-actions">
+                  <button className="sp-btn-upgrade" onClick={() => setUpgradeFeature('customFields')}>
+                    Upgrade to customize fields
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -880,6 +975,10 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {upgradeFeature && (
+        <UpgradeModal feature={upgradeFeature} currentPlan={plan} onClose={() => setUpgradeFeature(null)} />
       )}
 
       {/* ── Delete all projects confirmation ── */}

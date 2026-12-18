@@ -16,6 +16,10 @@ import {
   scheduleCues,
   SheetData,
   toDateTimeString,
+  worksheetToGrid,
+  normalizeCueTimes,
+  formatTime12,
+  cueLengthMinutes,
 } from './importParsing';
 import { CustomField, DEFAULT_FIELDS } from '../../Interfaces/CustomField/CustomField';
 
@@ -181,7 +185,7 @@ describe('parseDuration', () => {
     expect(parseDuration(input)).toBe(expected);
   });
 
-  it.each(['', 'TBD', 'n/a', 'about 5'])('rejects %p', (input) => {
+  it.each(['', 'TBD', 'n/a', 'soon'])('rejects %p', (input) => {
     expect(parseDuration(input)).toBeNull();
   });
 });
@@ -556,7 +560,7 @@ describe('autoMapColumns header variations', () => {
       headers: ['What', '', ''],
       rows: [['Intro', '6:00 PM', '6:10 PM'], ['Talk', '6:10 PM', '6:40 PM']],
     };
-    expect(autoMapColumns(data, DEFAULT_FIELDS)).toEqual([{ newField: 'What' }, 'startTime', 'endTime']);
+    expect(autoMapColumns(data, DEFAULT_FIELDS)).toEqual(['title', 'startTime', 'endTime']);
   });
 
   it('"Start Date" / "End Date" columns are not taken as times', () => {
@@ -678,11 +682,11 @@ describe('buildCues inference', () => {
   });
 
   it('unparseable times are kept raw and flagged', () => {
-    const { cues, issues } = buildCues(sheet([['A', 'TBD', '9:00'], ['B', '9:00', 'after speeches']]), T, []);
-    expect(cues[0].startTime).toBe('TBD');
+    const { cues, issues } = buildCues(sheet([['A', 'soon', '9:00'], ['B', '9:00', 'after speeches']]), T, []);
+    expect(cues[0].startTime).toBe('soon');
     expect(cues[1].endTime).toBe('after speeches');
     expect(issues.map((i) => i.row)).toEqual([0, 1]);
-    expect(issues[0].reasons).toEqual(['Start time "TBD" not recognized']);
+    expect(issues[0].reasons).toEqual(['Start time "soon" not recognized']);
   });
 
   it('blank rows and rows with only skipped columns are dropped', () => {
@@ -876,5 +880,318 @@ describe('gridToSheet', () => {
   it('returns null for an empty or header-only grid', () => {
     expect(gridToSheet([])).toBeNull();
     expect(gridToSheet([['Title', 'Start']])).toBeNull();
+  });
+});
+
+// ── Overhaul: realistic run-of-show sheets ───────────────────────────────────
+
+/** Paste/CSV text → cues the way the wizard does it, with the show start as the anchor. */
+function importText(text: string, defaultStart = '19:00', fields: CustomField[] = DEFAULT_FIELDS) {
+  const data = parsePastedText(text)!;
+  const targets = autoMapColumns(data, fields);
+  const result = buildCues(data, targets, fields, { defaultStart });
+  return { data, targets, ...result, times: result.cues.map((c) => `${c.startTime}-${c.endTime}`) };
+}
+
+/** A real .xlsx read the way the wizard now reads it (cellNF + worksheetToGrid). */
+function xlsxSheet(aoa: Cell[][], merges: XLSX.Range[] = []): SheetData | null {
+  const ws: XLSX.WorkSheet = {};
+  let maxC = 0;
+  aoa.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell === null || cell === '') return;
+    const addr = XLSX.utils.encode_cell({ r, c });
+    if (typeof cell === 'string') ws[addr] = { t: 's', v: cell };
+    else if (typeof cell === 'number') ws[addr] = { t: 'n', v: cell };
+    else ws[addr] = { t: 'n', v: cell.v, z: cell.z };
+    maxC = Math.max(maxC, c);
+  }));
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: maxC } });
+  if (merges.length) ws['!merges'] = merges;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  const read = XLSX.read(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), { type: 'array', cellNF: true });
+  return gridToSheet(worksheetToGrid(read.Sheets.Sheet1));
+}
+
+describe('times written without AM/PM', () => {
+  it('an evening sheet in 12-hour time with no AM/PM reads as PM and runs past midnight', () => {
+    const r = importText('Segment,Start,End\nDoors,6:00,6:30\nWelcome,6:30,6:45\nDinner,6:45,8:00\nToasts,8:00,8:30\nDancing,8:30,11:30\nLast dance,11:30,12:30\nClose,12:30,1:00');
+    expect(r.issues).toEqual([]);
+    expect(r.times).toEqual(['18:00-18:30', '18:30-18:45', '18:45-20:00', '20:00-20:30', '20:30-23:30', '23:30-00:30', '00:30-01:00']);
+    expect(r.cues[0].meridiem).toEqual(['startTime', 'endTime']);
+    const times = scheduleCues(r.cues, new Date('2026-12-20T00:00:00.000Z')).map((t) => [local(t.startTime), local(t.endTime)]);
+    expect(times[6][0]).toMatchObject({ d: 21, hm: '00:30' });
+    expect(times[5][1]).toMatchObject({ d: 21, hm: '00:30' });
+  });
+
+  it('a morning conference rolls from 11:30 into the afternoon', () => {
+    const r = importText('Session,Start,End\nRegistration,8:00,9:00\nKeynote,9:00,10:00\nPanel,10:00,11:30\nLunch,11:30,12:30\nWorkshop,12:30,2:00\nWrap,2:00,2:30', '08:00');
+    expect(r.issues).toEqual([]);
+    expect(r.times).toEqual(['08:00-09:00', '09:00-10:00', '10:00-11:30', '11:30-12:30', '12:30-14:00', '14:00-14:30']);
+  });
+
+  it('an end with no AM/PM follows its start ("6:00 PM" → "6:30")', () => {
+    const r = importText('Segment,Start,End\nDoors,6:00 PM,6:30\nWelcome,6:30 PM,7:00\nDinner,7:00 PM,8:15');
+    expect(r.issues).toEqual([]);
+    expect(r.times).toEqual(['18:00-18:30', '18:30-19:00', '19:00-20:15']);
+  });
+
+  it('one row with AM/PM sets the half of the day for the rows around it', () => {
+    const r = importText('Segment,Start\nCall,5:30\nDoors,7:00 PM\nShow,7:30\nBows,9:45', '09:00');
+    expect(r.cues.map((c) => c.startTime)).toEqual(['17:30', '19:00', '19:30', '21:45']);
+  });
+
+  it('with no AM/PM anywhere, the show start decides the first cue', () => {
+    expect(importText('Segment,Start\nA,7:00\nB,7:30', '19:00').cues.map((c) => c.startTime)).toEqual(['19:00', '19:30']);
+    expect(importText('Segment,Start\nA,7:00\nB,7:30', '07:00').cues.map((c) => c.startTime)).toEqual(['07:00', '07:30']);
+  });
+
+  it('a 24-hour sheet is left exactly as written', () => {
+    const r = importText('Segment,Start,End\nBreakfast,07:00,08:00\nTalks,08:00,12:00\nLunch,12:00,13:00', '19:00');
+    expect(r.times).toEqual(['07:00-08:00', '08:00-12:00', '12:00-13:00']);
+    expect(r.cues.some((c) => c.meridiem)).toBe(false);
+  });
+
+  it('time ranges with no AM/PM in a single column', () => {
+    const r = importText('Time,Item\n6-6:30,Cocktails\n6:30-7:15,Dinner\n7:15-9,Dancing', '18:00');
+    expect(r.times).toEqual(['18:00-18:30', '18:30-19:15', '19:15-21:00']);
+  });
+});
+
+describe('time cell formats', () => {
+  it.each([
+    ['7:00 PM ET', '19:00'], ['7:00pm (EST)', '19:00'], ['19:00 CET', '19:00'], ['~7:30pm', '19:30'],
+    ['8:00pm*', '20:00'], ['approx. 9:15 PM', '21:15'], ['@ 7pm', '19:00'], ['730pm', '19:30'],
+    ['1130 a.m.', '11:30'], ['19h30', '19:30'], ['7h45', '07:45'], ['19h', '19:00'], ['19:30 Uhr', '19:30'],
+    ['46376.770833333', '18:30'], ['midday', '12:00'],
+  ])('%s → %s', (input, expected) => {
+    expect(parseTimeOfDay(input)).toBe(expected);
+  });
+
+  it('military times only parse where the column is known to hold times', () => {
+    expect(parseTimeOfDay('1930')).toBeNull();
+    expect(parseTimeOfDay('1930', { compact: true })).toBe('19:30');
+    expect(parseTimeOfDay('0715', { compact: true })).toBe('07:15');
+    expect(parseTimeOfDay('2460', { compact: true })).toBeNull();
+    const r = importText('Segment,Start,End\nA,1900,1930\nB,1930,2015');
+    expect(r.targets).toEqual(['title', 'startTime', 'endTime']);
+    expect(r.times).toEqual(['19:00-19:30', '19:30-20:15']);
+  });
+
+  it('a "Cue #" column of 3-digit numbers is still not a time', () => {
+    const r = importText('Cue,Segment,Start\n101,A,7:00 PM\n102,B,7:30 PM');
+    expect(r.targets[0]).toBe('skip');
+  });
+
+  it('TBD / — placeholders are filled in like blanks instead of blocking the import', () => {
+    const r = importText('Segment,Start,End\nA,7:00 PM,7:30 PM\nB,TBD,—\nC,8:00 PM,8:30 PM');
+    expect(r.issues).toEqual([]);
+    expect(r.times[1]).toBe('19:30-20:00');
+    expect(r.cues[1].inferred).toEqual(['startTime', 'endTime']);
+  });
+
+  it('French headers (Début / Fin) are read as start and end', () => {
+    expect(importText('Segment,Début,Fin\nA,19h00,19h30\nB,19h30,20h').times).toEqual(['19:00-19:30', '19:30-20:00']);
+  });
+});
+
+describe('durations', () => {
+  it.each([
+    ['30 sec', 1], ['90 sec', 2], ['5m 30s', 6], ['1 hr 30 min', 90], ['~5 min', 5], ['5-10 min', 10],
+    ['5 to 10 minutes', 10], ['45"', 1], ["3'", 3], ['0.003472222', 5], ['1.5 hrs', 90], ['2h', 120],
+  ])('%s → %d', (input, expected) => {
+    expect(parseDuration(input)).toBe(expected);
+  });
+
+  it('a duration header can give its unit', () => {
+    const r = importText('Segment,Start,Duration (sec)\nVideo,7:00 PM,90\nWalk-on,7:02 PM,30');
+    expect(r.times).toEqual(['19:00-19:02', '19:02-19:03']);
+    expect(importText('Segment,Start,Length (mm:ss)\nA,7:00 PM,3:30\nB,7:04 PM,2:00').times).toEqual(['19:00-19:04', '19:04-19:06']);
+    expect(importText('Segment,Start,Hours\nA,9:00 AM,1.5\nB,10:30 AM,2').times).toEqual(['09:00-10:30', '10:30-12:30']);
+  });
+
+  it('"5:00" durations are read as minutes:seconds when the start times say so', () => {
+    const r = importText('Segment,Start,Duration\nA,7:00 PM,05:00\nB,7:05 PM,03:30\nC,7:09 PM,10:00');
+    expect(r.times).toEqual(['19:00-19:05', '19:05-19:09', '19:09-19:19']);
+  });
+
+  it('"0:30" durations stay hours:minutes when the start times say so', () => {
+    const r = importText('Segment,Start,Duration\nA,7:00 PM,0:30\nB,7:30 PM,1:15\nC,8:45 PM,0:15');
+    expect(r.times).toEqual(['19:00-19:30', '19:30-20:45', '20:45-21:00']);
+  });
+
+  it('a "Time" column of "5 min" lengths is the duration, not the start', () => {
+    const r = importText('Item,Time,Notes\nWelcome,5 min,x\nVideo,10 min,y', '19:00');
+    expect(r.targets).toEqual(['title', 'duration', { field: 'notes' }]);
+    expect(r.times).toEqual(['19:00-19:05', '19:05-19:15']);
+  });
+
+  it('a running-time column that counts up from 0:00 places cues from the show start', () => {
+    const r = importText('Segment,Running Time\nOpen,0:00\nHost,0:05\nAward 1,0:12\nBand,0:30', '20:00');
+    expect(r.targets[1]).toBe('offset');
+    expect(r.times).toEqual(['20:00-20:05', '20:05-20:12', '20:12-20:30', '20:30-20:45']);
+  });
+
+  it('an "Elapsed" column next to real starts only fills the gaps', () => {
+    const r = importText('Segment,Start,Elapsed\nA,8:00 PM,0:00\nB,,0:10\nC,8:30 PM,0:30', '20:00');
+    expect(r.cues.map((c) => c.startTime)).toEqual(['20:00', '20:10', '20:30']);
+  });
+});
+
+describe('rows that are not cues', () => {
+  it('a Total footer is dropped', () => {
+    const r = importText('Segment,Start,Duration\nA,7:00 PM,10\nB,7:10 PM,20\nTotal,,30\nGrand total run time,,0:30');
+    expect(r.cues.map((c) => c.title)).toEqual(['A', 'B']);
+  });
+
+  it('a header repeated further down is dropped', () => {
+    const r = importText('Segment,Start,End\nA,7:00 PM,7:30 PM\nSegment,Start,End\nB,7:30 PM,8:00 PM');
+    expect(r.cues.map((c) => c.title)).toEqual(['A', 'B']);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('a section row with only a title sits between its neighbours', () => {
+    const r = importText('Segment,Start,End\nDoors,7:00 PM,7:30 PM\nACT ONE,,\nOverture,7:30 PM,7:40 PM');
+    expect(r.times).toEqual(['19:00-19:30', '19:30-19:30', '19:30-19:40']);
+    expect(r.issues).toEqual([]);
+  });
+});
+
+describe('headers', () => {
+  it('Topic / Time Slot / Speaker sheet', () => {
+    const r = importText('Topic,Time Slot,Speaker\nKeynote,9:00-10:00 AM,Ann\nPanel,10:00-11:00 AM,Bob', '09:00');
+    expect(r.targets).toEqual(['title', 'startTime', { field: 'presenter' }]);
+    expect(r.times).toEqual(['09:00-10:00', '10:00-11:00']);
+  });
+
+  it('a two-row header ("Time" over "Start | End") keeps every column', () => {
+    const sheet = gridToSheet([
+      ['Smith Wedding', '', '', ''],
+      ['Segment', 'Time', '', 'Who'],
+      ['', 'Start', 'End', ''],
+      ['Ceremony', '5:00 PM', '5:30 PM', 'Officiant'],
+    ])!;
+    expect(sheet.headers).toEqual(['Segment', 'Start', 'End', 'Who']);
+    expect(sheet.rows).toEqual([['Ceremony', '5:00 PM', '5:30 PM', 'Officiant']]);
+  });
+
+  it('a second header row that just repeats the first is not merged twice', () => {
+    const sheet = gridToSheet([['Segment', 'Start'], ['Segment', 'Start'], ['A', '7:00 PM']])!;
+    expect(sheet.headers).toEqual(['Segment', 'Start']);
+  });
+});
+
+describe('real .xlsx cells read by value', () => {
+  it('a date-time cell formatted to show only the date keeps its time', () => {
+    const data = xlsxSheet([['Segment', 'Start'], ['Doors', dtm(18, 30, 'm/d/yy')]])!;
+    expect(importSheet(data).cues[0].startTime).toBe('18:30');
+  });
+
+  it('a 5-minute duration formatted mm:ss ("05:00") is 5 minutes, not 5 hours', () => {
+    const data = xlsxSheet([['Segment', 'Start', 'Duration'], ['Video', tm(19, 0), tm(0, 5, 'mm:ss')], ['Host', tm(19, 5), tm(0, 2, 'mm:ss')]])!;
+    const r = importSheet(data);
+    expect(r.cues.map((c) => `${c.startTime}-${c.endTime}`)).toEqual(['19:00-19:05', '19:05-19:07']);
+  });
+
+  it('Excel float error does not turn 6:30 into 6:29', () => {
+    const data = xlsxSheet([['Segment', 'Start'], ['Doors', { v: 0.7708333, z: 'h:mm AM/PM' }]])!;
+    expect(importSheet(data).cues[0].startTime).toBe('18:30');
+  });
+
+  it('Excel morning times in a 24-hour format are not flipped to PM by the show start', () => {
+    const data = xlsxSheet([['Session', 'Start', 'End'], ['Breakfast', tm(8, 0, 'h:mm'), tm(9, 0, 'h:mm')], ['Keynote', tm(9, 0, 'h:mm'), tm(10, 0, 'h:mm')]])!;
+    const r = buildCues(data, autoMapColumns(data, DEFAULT_FIELDS), DEFAULT_FIELDS, { defaultStart: '19:00' });
+    expect(r.cues.map((c) => `${c.startTime}-${c.endTime}`)).toEqual(['08:00-09:00', '09:00-10:00']);
+  });
+
+  it('a title merged down a two-row header, and a room merged down a block of cues', () => {
+    const data = xlsxSheet([
+      ['Segment', 'Time', '', 'Room'],
+      ['', 'Start', 'End', ''],
+      ['Keynote', tm(9, 0), tm(10, 0), 'Ballroom'],
+      ['Panel', tm(10, 0), tm(11, 0), ''],
+      ['Lunch', tm(11, 0), tm(12, 0), 'Terrace'],
+    ], [
+      { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+      { s: { r: 0, c: 1 }, e: { r: 0, c: 2 } },
+      { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
+      { s: { r: 2, c: 3 }, e: { r: 3, c: 3 } },
+    ])!;
+    expect(data.headers).toEqual(['Segment', 'Start', 'End', 'Room']);
+    const r = importSheet(data);
+    expect(r.cues.map((c) => c.title)).toEqual(['Keynote', 'Panel', 'Lunch']);
+    expect(r.cues.map((c) => c.fieldValues.location)).toEqual(['Ballroom', 'Ballroom', 'Terrace']);
+    expect(r.cues.map((c) => `${c.startTime}-${c.endTime}`)).toEqual(['09:00-10:00', '10:00-11:00', '11:00-12:00']);
+  });
+
+  it('a section title merged across the row is not copied into the time cells', () => {
+    const data = xlsxSheet([
+      ['Segment', 'Start', 'End'],
+      ['ACT ONE', '', ''],
+      ['Overture', tm(19, 30), tm(19, 40)],
+    ], [{ s: { r: 1, c: 0 }, e: { r: 1, c: 2 } }])!;
+    const r = importSheet(data, DEFAULT_FIELDS, '19:00');
+    expect(r.issues).toEqual([]);
+    expect(r.cues[0].title).toBe('ACT ONE');
+  });
+});
+
+describe('second round', () => {
+  it('a full-day sheet that only says PM on its last row reads the morning as AM', () => {
+    const r = importText('Item,Start\nLoad-in,8:00\nSound check,10:00\nLunch,12:00\nRehearsal,1:00\nBreak,5:00\nShow,7:00 PM', '19:00');
+    expect(r.cues.map((c) => c.startTime)).toEqual(['08:00', '10:00', '12:00', '13:00', '17:00', '19:00']);
+  });
+
+  it('a song called "Total Eclipse…" with a time is a cue, not a total row', () => {
+    const r = importText('Song,Start,Duration\nOpener,9:30 PM,4\nTotal Eclipse of the Heart,9:34 PM,5\nTotal,,9');
+    expect(r.cues.map((c) => c.title)).toEqual(['Opener', 'Total Eclipse of the Heart']);
+  });
+
+  it('a Duration column that happens to rise from 0 stays a duration', () => {
+    const r = importText('Segment,Start,Duration\nPreset,7:00 PM,0\nWelcome,7:00 PM,5\nVideo,7:05 PM,10\nKeynote,7:15 PM,30');
+    expect(r.targets[2]).toBe('duration');
+    expect(r.times[3]).toBe('19:15-19:45');
+  });
+
+  it.each([['12:00 noon', '12:00'], ['12 Noon', '12:00'], ['12:00 midnight', '00:00']])('%s → %s', (input, expected) => {
+    expect(parseTimeOfDay(input)).toBe(expected);
+  });
+
+  it('review-table edits without AM/PM are read from the rows around them', () => {
+    const out = normalizeCueTimes([cue('6:00 PM', '6:30 PM'), cue('6:30', '7:15'), cue('18:00', '6:00 PM'), cue('soon', '')]);
+    expect(out.map((c) => `${c.startTime}-${c.endTime}`)).toEqual(['18:00-18:30', '18:30-19:15', '18:00-18:00', 'soon-']);
+  });
+
+  it('the review table does not flag an end typed without AM/PM after a PM start', () => {
+    expect(cueIssues(cue('7:00 PM', '7:30'))).toEqual([]);
+    expect(cueIssues(cue('7:00 PM', '6:30 PM'))).toEqual(['End time is before start time']);
+  });
+
+  it('formatTime12 and cueLengthMinutes', () => {
+    expect(['00:05', '09:30', '12:00', '18:45'].map(formatTime12)).toEqual(['12:05 AM', '9:30 AM', '12:00 PM', '6:45 PM']);
+    expect(cueLengthMinutes(cue('11:30 PM', '12:15 AM'))).toBe(45);
+    expect(cueLengthMinutes(cue('7:00 PM', '7:30'))).toBe(30);
+    expect(cueLengthMinutes(cue('soon', '7:30'))).toBeNull();
+  });
+
+  it('every built cue reproduces the sheet: start, end and length match each row', () => {
+    // A messy but complete sheet: mixed formats, a title row, TBD, ranges.
+    const text = [
+      'Gala Run of Show,,,',
+      'Item,Time,End,Notes',
+      'Doors,6:00 PM,6:45 PM,',
+      'Welcome,6:45,7:00,no am/pm',
+      'Dinner service,7:00pm - 8:15pm,,range',
+      'Awards,8:15 PM,9:00 PM,',
+      'Band,9:00 PM,11:45 PM,',
+      'Last call,11:45 PM,12:15 AM,past midnight',
+    ].join('\n');
+    const r = importText(text, '18:00');
+    expect(r.issues).toEqual([]);
+    expect(r.times).toEqual(['18:00-18:45', '18:45-19:00', '19:00-20:15', '20:15-21:00', '21:00-23:45', '23:45-00:15']);
+    const sched = scheduleCues(r.cues, new Date('2026-12-20T00:00:00.000Z'));
+    const mins = sched.map((t) => (new Date(t.endTime).getTime() - new Date(t.startTime).getTime()) / 60000);
+    expect(mins).toEqual([45, 15, 75, 45, 165, 30]);
+    for (let i = 1; i < sched.length; i++) expect(sched[i].startTime).toBe(sched[i - 1].endTime);
   });
 });

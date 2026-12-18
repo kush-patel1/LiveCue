@@ -1,30 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "./Backend/firebase";
 import { Routes, Route, HashRouter, useLocation } from "react-router-dom";
-import CueInput from "./Pages/Cue Input/CueInput";
-import HomePage from "./Pages/Home Page/HomePage";
-import LiveCueSheet from "./Pages/Live Cue Sheet/LiveCueSheet";
-import Login from "./Pages/Login Page/Login";
 import { User } from "./Interfaces/User/User";
-import SignUp from "./Pages/SignUp/SignUp";
 import { Project } from "./Interfaces/Project/Project";
-import AdminPage from "./Pages/Admin Page/AdminPage";
 import { ProtectedRoute } from "./Components/ProtectedRoute/ProtectedRoute";
+import { CredentialLoadingScreen } from "./Components/LoadingScreen/CredentialLoadingScreen";
 import LandingPage from "./Pages/Landing Page/LandingPage";
-import PricingPage from "./Pages/Pricing Page/PricingPage";
-import ContactPage from "./Pages/Contact Page/ContactPage";
-import DemoHub from "./Demo/DemoHub";
-import DemoEditor from "./Demo/DemoEditor";
-import DemoAdmin from "./Demo/DemoAdmin";
-import DemoLive from "./Demo/DemoLive";
-import DemoTimer from "./Demo/DemoTimer";
-import TimerView from "./Pages/Timer/TimerView";
-import SettingsPage from "./Pages/Settings Page/SettingsPage";
-import CheckoutSuccess from "./Pages/Checkout/CheckoutSuccess";
-import AcceptInvite from "./Pages/AcceptInvite/AcceptInvite";
-import TermsPage from "./Pages/Legal/TermsPage";
-import PrivacyPage from "./Pages/Legal/PrivacyPage";
-import NotFound from "./Pages/NotFound/NotFound";
-import AdminReset from "./Pages/Admin Reset/AdminReset";
+import {
+  HomePage, CueInput, LiveCueSheet, Login, SignUp, AdminPage, PricingPage, ContactPage,
+  DemoHub, DemoEditor, DemoAdmin, DemoLive, DemoTimer, TimerView, SettingsPage,
+  CheckoutSuccess, AcceptInvite, TermsPage, PrivacyPage, NotFound, AdminReset,
+} from "./lazyPages";
 import { ErrorBoundary } from "./Components/ErrorBoundary/ErrorBoundary";
 import { ThemeProvider } from "./ThemeContext";
 import './App.css';
@@ -41,6 +28,15 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
 
+  // The project list is kept here so going back to the dashboard shows it at
+  // once. Drop it when someone signs out or a different account signs in.
+  const lastUid = useRef<string | null>(null);
+  useEffect(() => onAuthStateChanged(auth, (u) => {
+    const uid = u ? u.uid : null;
+    if (uid !== lastUid.current) setProjects([]);
+    lastUid.current = uid;
+  }), []);
+
   return (
     <ThemeProvider>
       <ErrorBoundary>
@@ -48,6 +44,7 @@ function App() {
         <ScrollToTop />
         <a href="#main-content" className="skip-link">Skip to content</a>
         <main id="main-content" tabIndex={-1}>
+        <Suspense fallback={<CredentialLoadingScreen />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login setUser={setUser} />} />
@@ -72,6 +69,7 @@ function App() {
           <Route path="/admin/reset-billing" element={<AdminReset />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
         </main>
       </HashRouter>
       </ErrorBoundary>
