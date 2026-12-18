@@ -541,10 +541,50 @@ export async function cleanUpDeletedAccount(deps: BillingDeps, uid: string): Pro
     });
   }
 
+  // Content first: it needs to know which teams this user owned.
+  await deleteContentOf(deps.db, uid);
   await dismantleTeamOwnedBy(deps.db, uid);
   if (user.teamId) await leaveTeamDoc(deps.db, user.teamId, uid);
   await userRef.delete();
   return { cancelled, failed };
+}
+
+/**
+ * Removes what a deleted account leaves behind:
+ * - Its own projects, with their cues, comments and saved versions. A project
+ *   it made inside someone else's team stays with that team: ownership moves
+ *   to the team owner so the team keeps its cue sheet.
+ * - Its folders, and comments it posted on other people's projects.
+ * Projects in a team the user owns go too, since that team is dismantled.
+ */
+export async function deleteContentOf(db: admin.firestore.Firestore, uid: string): Promise<void> {
+  const ownedTeams = new Set((await db.collection("teams").where("ownerId", "==", uid).get()).docs.map((d) => d.id));
+  const writer = db.bulkWriter();
+
+  const projects = await db.collection("projects").where("owner", "==", uid).get();
+  for (const p of projects.docs) {
+    const teamId: string | undefined = p.data().teamId;
+    if (teamId && !ownedTeams.has(teamId)) {
+      const team = await db.collection("teams").doc(teamId).get();
+      const newOwner: string | undefined = team.data()?.ownerId;
+      if (team.exists && newOwner) {
+        writer.update(p.ref, { owner: newOwner });
+        continue;
+      }
+    }
+    for (const coll of ["cues", "comments", "snapshots"]) {
+      const docs = await db.collection(coll).where("projectRef", "==", p.id).get();
+      docs.forEach((d) => { writer.delete(d.ref); });
+    }
+    writer.delete(p.ref);
+  }
+
+  const folders = await db.collection("folders").where("owner", "==", uid).get();
+  folders.forEach((d) => { writer.delete(d.ref); });
+  const comments = await db.collection("comments").where("uid", "==", uid).get();
+  comments.forEach((d) => { writer.delete(d.ref); });
+
+  await writer.close();
 }
 
 // ---------------------------------------------------------------------------

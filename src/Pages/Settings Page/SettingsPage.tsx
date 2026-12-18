@@ -351,10 +351,14 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
       } catch (e: any) { flash(e.message || 'Failed to update email.', false); }
     } else if (reauthAction === 'delete-account') {
       try {
-        // Delete all projects and their cues
+        // Delete this user's own projects and their cues. The server
+        // (onAccountDeleted) cancels billing and removes everything else.
         const uid = currentUser!.uid;
         const pSnap = await getDocs(query(collection(db, 'projects'), where('owner', '==', uid)));
         for (const p of pSnap.docs) {
+          // Projects made inside a team stay with the team; the server hands
+          // them to the team owner when the account is deleted.
+          if (p.data().teamId) continue;
           const cSnap = await getDocs(query(collection(db, 'cues'), where('projectRef', '==', p.id)));
           await Promise.all(cSnap.docs.map(c => deleteDoc(doc(db, 'cues', c.id))));
           await deleteDoc(doc(db, 'projects', p.id));
