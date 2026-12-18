@@ -101,7 +101,7 @@ function PrivacyPage() {
           cross-context behavioral advertising.</strong> We share information only as follows:
         </p>
         <ul>
-          <li><strong>Service providers (subprocessors)</strong> who process data on our behalf under contract, including <strong>Google Firebase</strong> (authentication, database, hosting, analytics) and <strong>Stripe</strong> (payment processing);</li>
+          <li><strong>Service providers (subprocessors)</strong> who process data on our behalf under contract: <strong>Google Firebase / Google Cloud</strong> (authentication, database, server functions, analytics), <strong>Stripe</strong> (payment processing and sales tax), <strong>Resend</strong> (transactional email such as password resets and support replies), and <strong>GitHub Pages</strong> (website hosting);</li>
           <li><strong>Other users</strong>, where you choose to share content — for example, team members you invite or anyone you give a public share link to;</li>
           <li><strong>Legal and safety</strong> — when we believe disclosure is required by law, legal process, or to protect the rights, property, or safety of LiveCue, our users, or the public;</li>
           <li><strong>Business transfers</strong> — in connection with a merger, acquisition, financing, or sale of assets, subject to this Policy.</li>
