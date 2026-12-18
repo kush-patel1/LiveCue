@@ -626,3 +626,58 @@
   font-size: 12px;
   font-family: 'Inter', sans-serif;
 }
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+/* The sidebar shares the home page's .hp-sidebar styles, including its
+   phone layout (a slim top bar) from HomePage.css. */
+.sp-shell { height: 100dvh; }
+
+/* Touch screens: roomier tap targets, no zoom when a text box is focused */
+@media (hover: none) and (pointer: coarse) {
+  .sp-input, .sp-role-select { font-size: 16px; }
+  .sp-btn-save, .sp-btn-danger, .sp-btn-ghost, .sp-btn-secondary, .sp-btn-upgrade {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  .sp-theme-btn { padding: 10px 16px; }
+  .sp-field-remove, .sp-team-remove { min-width: 40px; min-height: 40px; }
+}
+
+/* iPad portrait: tighter gutters */
+@media (max-width: 1024px) {
+  .sp-topbar { padding: 22px 24px 18px; }
+  .sp-feedback { padding: 11px 24px; }
+  .sp-content { padding: 24px 24px 40px; }
+}
+
+/* Phones & small tablets: sidebar becomes a top bar, content full width */
+@media (max-width: 768px) {
+  .sp-shell { flex-direction: column; }
+  .sp-topbar { padding: 16px; }
+  .sp-topbar-title { font-size: 18px; }
+  .sp-feedback { padding: 10px 16px; }
+  .sp-content {
+    max-width: none;
+    padding: 18px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+    gap: 28px;
+  }
+  .sp-card, .sp-card-plan { padding: 16px; }
+  .sp-row { padding: 14px 16px; }
+}
+
+/* Phones: stack side-by-side rows so nothing gets squeezed */
+@media (max-width: 540px) {
+  .sp-topbar-sub { display: none; }
+  .sp-inline-fields { flex-direction: column; gap: 10px; }
+  .sp-danger-row { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .sp-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .sp-theme-toggle { align-self: flex-start; }
+  .sp-team-invite { flex-direction: column; align-items: stretch; }
+  .sp-team-invite .sp-btn-save { align-self: stretch; }
+  .sp-invite-link-row { flex-wrap: wrap; }
+  .sp-invite-link-row .sp-url-display { flex-basis: 100%; }
+  .sp-team-member-info { flex: 1; min-width: 0; }
+  .sp-team-member-name, .sp-team-member-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-field-add { flex-wrap: wrap; }
+  .sp-field-actions { flex-wrap: wrap; }
+}
