@@ -174,7 +174,7 @@ function DemoAdmin() {
 
         <div className="adm-body">
           <aside className="adm-console">
-            <div className="adm-module">
+            <div className="adm-module adm-module--timer">
               <div className="adm-module-label">SHOW TIMER</div>
               <div className="adm-module-body">
                 <div className={`adm-big-timer ${isOnAir ? "adm-big-timer--running" : ""}`}>{fmtElapsed(showElapsedSecs)}</div>
@@ -185,7 +185,7 @@ function DemoAdmin() {
               </div>
             </div>
 
-            <div className="adm-module">
+            <div className="adm-module adm-module--control">
               <div className="adm-module-label">CUE CONTROL</div>
               <div className="adm-module-body">
                 {!isOnAir ? (
@@ -214,7 +214,7 @@ function DemoAdmin() {
               </div>
             </div>
 
-            <div className="adm-module">
+            <div className="adm-module adm-module--broadcast">
               <div className="adm-module-label">BROADCAST</div>
               <div className="adm-module-body">
                 <textarea className="adm-broadcast-input" placeholder="Type a message to send to all viewers…" value={broadcastInput}

@@ -23,6 +23,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh; /* mobile browsers: excludes the address bar */
   overflow: hidden;
   color: var(--text-primary);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
@@ -602,37 +603,72 @@
   .lcs-scroll-track { scroll-behavior: auto; }
 }
 
-/* ─── Responsive: phones & small tablets ─── */
+/* ─── Touch screens: bigger Fields button and switches rows ─── */
+@media (hover: none) and (pointer: coarse) {
+  .lcs-fab { padding: 13px 20px; font-size: 14px; }
+  .lcs-toggle-row { padding: 11px 0; }
+}
+
+/* ─── iPad portrait / small tablets: slightly tighter chrome ─── */
+@media (max-width: 900px) {
+  .lcs-header { margin: 10px 12px 0; }
+  .lcs-status-bar, .lcs-broadcast, .lcs-private-note { margin-left: 12px; margin-right: 12px; }
+  .lcs-mini { margin: 0 12px; }
+  .lcs-scroll-track { padding-left: 12px; padding-right: 12px; }
+}
+
+/* ─── Phones: compact header, cards stacked in one vertical list ─── */
 @media (max-width: 640px) {
   .lcs-header {
-    flex-wrap: wrap;
-    height: auto;
-    margin: 10px 10px 0;
-    padding: 10px 10px 10px 14px;
-    row-gap: 6px;
-    border-radius: 20px;
-  }
-  .lcs-logo   { order: 1; height: 22px; }
-  .lcs-clock  { order: 2; font-size: 14px; padding: 6px 10px; }
-  .lcs-header-center {
-    order: 3;
-    flex-basis: 100%;
-    align-items: flex-start;
-  }
-  .lcs-project-title { font-size: 15px; max-width: 100%; }
-
-  .lcs-status-bar {
-    margin: 8px 10px 0;
-    max-width: calc(100% - 20px);
-    padding: 8px 14px 8px 10px;
-    font-size: 12px;
+    height: 52px;
+    gap: 10px;
+    margin: 8px 8px 0;
+    padding: 0 6px 0 12px;
     border-radius: 18px;
   }
-  .lcs-broadcast { margin: 8px 10px 0; }
+  .lcs-logo { height: 15px; }
+  .lcs-header-center { align-items: flex-start; }
+  .lcs-project-title { font-size: 14.5px; max-width: 100%; }
+  .lcs-project-date { display: none; }
+  .lcs-clock { font-size: 13px; padding: 6px 10px; border-radius: 12px; }
 
-  .lcs-scroll-track { padding: 14px 10px 90px; gap: 12px; scroll-snap-type: x mandatory; }
-  .lcs-card       { width: 84vw; max-width: 320px; scroll-snap-align: center; }
-  .lcs-card--live { width: 88vw; max-width: 340px; }
+  .lcs-status-bar {
+    align-self: stretch;
+    margin: 8px 8px 0;
+    max-width: none;
+    padding: 8px 14px 8px 10px;
+    font-size: 12px;
+    border-radius: 16px;
+    row-gap: 4px;
+  }
+  .lcs-broadcast { margin: 8px 8px 0; padding: 10px 14px; border-radius: 16px; }
+  .lcs-private-note { margin: 8px 8px 0; }
+  .lcs-mini { margin: 0 8px; }
+
+  .lcs-scroll-track {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    overflow-x: hidden;
+    padding: 10px 8px calc(88px + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+  }
+  .lcs-card,
+  .lcs-card--live { width: auto; align-self: stretch; border-radius: 20px; }
+  .lcs-card-head { padding: 14px 14px 8px; }
+  .lcs-field-row { margin: 0 14px; }
+  .lcs-f-label { width: 78px; }
+  .lcs-empty { white-space: normal; text-align: center; }
+
+  .lcs-fab { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .lcs-field-panel {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    max-height: 60dvh;
+    overflow-y: auto;
+  }
 }
 
 /* ── Private sheet note (owner/team view when the live link is off) ── */
