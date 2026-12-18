@@ -2,6 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { installGlobalErrorReporting } from './utils/errorReporting';
+
+installGlobalErrorReporting();
 import reportWebVitals from './reportWebVitals';
 
 const root = ReactDOM.createRoot(

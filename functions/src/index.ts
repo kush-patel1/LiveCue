@@ -17,6 +17,7 @@ export { sendPasswordResetBranded } from "./passwordResetEmail";
 
 // Server-side backstop for free-plan project and cue caps — see planLimits.ts.
 export { enforceProjectLimit, enforceCueLimit } from "./planLimits";
+export { notifyContactMessage, clientErrorDigest } from "./notifications";
 
 // ---------------------------------------------------------------------------
 // Stripe client — lazy, reads secret at call time (never baked into bundle).
