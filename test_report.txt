@@ -3,6 +3,7 @@
 > react-scripts test --coverage
 
 PASS src/Pages/Cue Input/cueTiming.test.ts
+PASS src/Pages/Admin Page/liveEdits.test.ts
 PASS src/Pages/Cue Input/timeText.test.ts
 FAIL src/App.test.tsx
   ● Test suite failed to run
@@ -15,13 +16,36 @@ FAIL src/App.test.tsx
           at Array.map (<anonymous>)
       at Emittery.emit (node_modules/emittery/index.js:258:23)
 
-PASS src/Pages/Admin Page/liveEdits.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
+[0;33mOne of your dependencies, babel-preset-react-app, is importing the
+"@babel/plugin-proposal-private-property-in-object" package without
+declaring it in its dependencies. This is currently working because
+"@babel/plugin-proposal-private-property-in-object" is already in your
+node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
+
+babel-preset-react-app is part of the create-react-app project, [1mwhich
+is not maintianed anymore[0;33m. It is thus unlikely that this bug will
+ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
+your devDependencies to work around this error. This will make this message
+go away.[0m
+  
+[0;33mOne of your dependencies, babel-preset-react-app, is importing the
+"@babel/plugin-proposal-private-property-in-object" package without
+declaring it in its dependencies. This is currently working because
+"@babel/plugin-proposal-private-property-in-object" is already in your
+node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
+
+babel-preset-react-app is part of the create-react-app project, [1mwhich
+is not maintianed anymore[0;33m. It is thus unlikely that this bug will
+ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
+your devDependencies to work around this error. This will make this message
+go away.[0m
+  
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|-----------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s     
 ----------------------------------|---------|----------|---------|---------|-----------------------
-All files                         |   21.16 |    22.65 |    13.9 |   20.07 |                       
+All files                         |   21.13 |    22.58 |   13.86 |   20.04 |                       
  src                              |       0 |        0 |       0 |       0 |                       
   App.tsx                         |       0 |        0 |       0 |       0 | 22-40                 
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                 
@@ -93,8 +117,8 @@ All files                         |   21.16 |    22.65 |    13.9 |   20.07 |
   UserProjectData.ts              |       0 |        0 |       0 |       0 |                       
  src/Pages/AcceptInvite           |       0 |        0 |       0 |       0 |                       
   AcceptInvite.tsx                |       0 |        0 |       0 |       0 | 13-168                
- src/Pages/Admin Page             |   24.15 |    16.12 |   23.72 |   23.86 |                       
-  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 30-1045               
+ src/Pages/Admin Page             |   23.88 |    15.78 |    23.2 |    23.5 |                       
+  AdminPage.tsx                   |       0 |        0 |       0 |       0 | 30-1073               
   liveEdits.ts                    |   92.02 |    83.16 |    91.3 |   99.09 | 250                   
  src/Pages/Admin Reset            |       0 |        0 |       0 |       0 |                       
   AdminReset.tsx                  |       0 |        0 |       0 |       0 | 10-39                 
@@ -151,5 +175,5 @@ All files                         |   21.16 |    22.65 |    13.9 |   20.07 |
 Test Suites: 1 failed, 4 passed, 5 total
 Tests:       304 passed, 304 total
 Snapshots:   0 total
-Time:        7.272 s
+Time:        8.395 s
 Ran all test suites.
