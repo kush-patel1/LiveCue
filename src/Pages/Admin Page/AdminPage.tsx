@@ -1,6 +1,7 @@
 import { MutableRefObject, ReactNode, useEffect, useRef, useState } from "react";
 import { IconPrinter, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX, IconPlus, IconUndo, IconSkip, IconGrip } from "../../Components/Icons/Icons";
 import { usePageTitle } from "../../Hooks/usePageTitle";
+import { useMediaQuery } from "../../Hooks/useMediaQuery";
 import { useNavigate, useParams } from "react-router-dom";
 import "./AdminPage.css";
 import { Project } from "../../Interfaces/Project/Project";
@@ -15,7 +16,7 @@ import { usePlan } from "../../Hooks/usePlan";
 import {
   DndContext, closestCenter, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent, DragOverEvent, Modifier,
 } from "@dnd-kit/core";
-import { SortableContext, horizontalListSortingStrategy, useSortable, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { SortableContext, horizontalListSortingStrategy, verticalListSortingStrategy, useSortable, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { parseDuration, formatDuration, durationMs } from "../Cue Input/cueTiming";
 import {
@@ -24,8 +25,12 @@ import {
   SheetChange, UndoEntry,
 } from "./liveEdits";
 
-// Cards only slide left and right while dragging.
+// Cards only slide along the runway while dragging: left/right on wide
+// screens, up/down when the runway is a stacked list (phones, iPad portrait).
 const lockToHorizontalAxis: Modifier = ({ transform }) => ({ ...transform, y: 0 });
+const lockToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+// Matches the stacked layout breakpoint in AdminPage.css.
+const STACKED_QUERY = '(max-width: 900px)';
 
 const NEW_CUE_MINUTES = 5;
 const UNDO_LIMIT = 30;
@@ -40,16 +45,17 @@ function SortableCard({ id, draggable, className, cardRef, children }: {
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !draggable });
-  // The whole card can be picked up with the mouse (after a 5px move) or a
-  // long press on touch, except from inside a text box being edited. The
-  // grip also starts a drag, and is the keyboard handle (Space / arrows).
+  // With a mouse the whole card can be picked up (after a 5px move), except
+  // from inside a text box being edited. On touch only the grip starts a
+  // drag, so swiping a card scrolls and taps edit. The grip is also the
+  // keyboard handle (Space / arrows).
   const notFromInput = (fn?: Function) => (e: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any, @typescript-eslint/ban-types
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, [contenteditable="true"]')) return;
     fn?.(e);
   };
   const cardListeners = draggable && listeners
-    ? { onMouseDown: notFromInput(listeners.onMouseDown), onTouchStart: notFromInput(listeners.onTouchStart) }
+    ? { onMouseDown: notFromInput(listeners.onMouseDown) }
     : {};
   return (
     <div
@@ -291,10 +297,18 @@ function AdminPage({ projects }: AdminPageProps) {
 
   const liveCueId = cues.find(c => c.isLive)?.id;
   const liveOutOfView = useOutOfView(liveCardRef, `${liveCueId}-${loading}`);
-  const jumpToLive = () => liveCardRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  const stacked = useMediaQuery(STACKED_QUERY);
+  const jumpToLive = () => liveCardRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: stacked ? 'center' : 'nearest' });
 
   // Auto-scroll live card to center when the show moves on
   useEffect(() => {
+    if (stacked) {
+      // Stacked list: bring the live card into view, unless someone is typing.
+      const active = document.activeElement;
+      if (active && active.closest('input, textarea')) return;
+      liveCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (liveCardRef.current && scrollRef.current) {
       const card = liveCardRef.current;
       const container = scrollRef.current;
@@ -598,6 +612,24 @@ function AdminPage({ projects }: AdminPageProps) {
 
   if (loading) return <LoadingScreen />;
 
+  // Go Live, or Prev / Next once the show is running. Lives in the console on
+  // wide screens and in a dock pinned to the bottom on phones and iPad portrait.
+  const cueControls = !isOnAir ? (
+    <button className="adm-go-live-btn adm-go-live-btn--cue" onClick={goLive} disabled={sorted.length === 0}>
+      <span className="adm-go-dot" />
+      GO LIVE
+    </button>
+  ) : (
+    <div className="adm-cue-nav-row">
+      <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={prevIdx < 0}>
+        <IconChevronLeft size={15} /> PREV
+      </button>
+      <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={nextIdx < 0}>
+        NEXT <IconChevronRight size={15} />
+      </button>
+    </div>
+  );
+
   return (
     <div className="adm-shell">
 
@@ -646,7 +678,7 @@ function AdminPage({ projects }: AdminPageProps) {
         <aside className="adm-console">
 
           {/* SHOW TIMER */}
-          <div className="adm-module">
+          <div className="adm-module adm-module--timer">
             <div className="adm-module-label">SHOW TIMER</div>
             <div className="adm-module-body">
               <div className={`adm-big-timer ${isOnAir ? 'adm-big-timer--running' : ''}`}>
@@ -664,24 +696,10 @@ function AdminPage({ projects }: AdminPageProps) {
           </div>
 
           {/* CUE CONTROL */}
-          <div className="adm-module">
+          <div className="adm-module adm-module--control">
             <div className="adm-module-label">CUE CONTROL</div>
             <div className="adm-module-body">
-              {!isOnAir ? (
-                <button className="adm-go-live-btn adm-go-live-btn--cue" onClick={goLive} disabled={sorted.length === 0}>
-                  <span className="adm-go-dot" />
-                  GO LIVE
-                </button>
-              ) : (
-                <div className="adm-cue-nav-row">
-                  <button className="adm-cue-nav-btn" onClick={handlePrevCue} disabled={prevIdx < 0}>
-                    <IconChevronLeft size={15} /> PREV
-                  </button>
-                  <button className="adm-cue-nav-btn adm-cue-nav-btn--next" onClick={handleNextCue} disabled={nextIdx < 0}>
-                    NEXT <IconChevronRight size={15} />
-                  </button>
-                </div>
-              )}
+              {!stacked && cueControls}
 
               {canEdit && isOnAir && (
                 <button className="adm-insert-now-btn" onClick={() => handleInsert(liveIdx)}>
@@ -717,7 +735,7 @@ function AdminPage({ projects }: AdminPageProps) {
           </div>
 
           {/* BROADCAST */}
-          <div className="adm-module">
+          <div className="adm-module adm-module--broadcast">
             <div className="adm-module-label">BROADCAST</div>
             <div className="adm-module-body">
               <textarea
@@ -811,12 +829,12 @@ function AdminPage({ projects }: AdminPageProps) {
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
-            modifiers={[lockToHorizontalAxis]}
+            modifiers={[stacked ? lockToVerticalAxis : lockToHorizontalAxis]}
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
             onDragCancel={() => setDragPreview(null)}
           >
-          <SortableContext items={sorted.filter((_, i) => isDraggable(i)).map(c => c.id)} strategy={horizontalListSortingStrategy}>
+          <SortableContext items={sorted.filter((_, i) => isDraggable(i)).map(c => c.id)} strategy={stacked ? verticalListSortingStrategy : horizontalListSortingStrategy}>
           <div className="adm-runway" ref={scrollRef}>
             {sorted.map((cue, index) => {
               const variant = cardVariant(index);
@@ -973,6 +991,8 @@ function AdminPage({ projects }: AdminPageProps) {
           )}
         </div>
       </div>
+      {stacked && <div className="adm-dock">{cueControls}</div>}
+
       {/* ── Cue editor drawer ── */}
       {editingCue && (
         <>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMediaQuery } from "../../Hooks/useMediaQuery";
 import { IconMegaphone, IconX, IconSettings } from "../../Components/Icons/Icons";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import { LoadingScreen } from "../../Components/LoadingScreen/LoadingScreen";
@@ -171,7 +172,9 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
 
   const liveCueId = cues.find(c => c.isLive)?.id;
   const liveOutOfView = useOutOfView(liveCardRef, `${liveCueId}-${loading}`);
-  const jumpToLive = () => liveCardRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  // Phones get a vertical list of cards (matches LiveCueSheet.css).
+  const stacked = useMediaQuery('(max-width: 640px)');
+  const jumpToLive = () => liveCardRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: stacked ? 'center' : 'nearest' });
 
   // Auto-scroll live card into center view when the show moves on (not on
   // every edit, so a viewer who scrolled ahead isn't pulled back)
@@ -179,6 +182,11 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
     if (liveCardRef.current && scrollRef.current) {
       const card = liveCardRef.current;
       const container = scrollRef.current;
+      if (stacked) {
+        const offset = card.getBoundingClientRect().top - container.getBoundingClientRect().top;
+        container.scrollTo({ top: container.scrollTop + offset - (container.clientHeight - card.offsetHeight) / 2, behavior: 'smooth' });
+        return;
+      }
       const cardCenter = card.offsetLeft + card.offsetWidth / 2;
       const containerCenter = container.offsetWidth / 2;
       container.scrollTo({ left: cardCenter - containerCenter, behavior: 'smooth' });
@@ -310,7 +318,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
       <LiveCueMini cue={liveCue} shown={liveOutOfView} remainingSecs={liveRemainingSecs} onJump={jumpToLive} className="lcs-mini" />
 
       {/* ── Horizontal scroll track ── */}
-      <div className="lcs-scroll-track" ref={scrollRef} tabIndex={0} role="region" aria-label="Cue sheet — scroll horizontally to view cues">
+      <div className="lcs-scroll-track" ref={scrollRef} tabIndex={0} role="region" aria-label={`Cue sheet — scroll ${stacked ? 'down' : 'horizontally'} to view cues`}>
         {sorted.map((cue, index) => {
           const variant = cardVariant(index);
           return (

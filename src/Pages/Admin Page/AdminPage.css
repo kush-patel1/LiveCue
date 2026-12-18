@@ -41,6 +41,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh; /* mobile browsers: excludes the address bar */
   overflow: hidden;
   color: var(--cr-text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
@@ -1287,36 +1288,147 @@
   }
 }
 
-/* ─── Responsive: stack console + runway on tablet portrait & phones ─── */
-@media (max-width: 900px) {
-  .adm-topbar {
-    flex-wrap: wrap;
-    height: auto;
-    margin: 10px 10px 0;
-    padding: 10px 10px 10px 16px;
-    row-gap: 8px;
-  }
-  .adm-topbar-left  { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
-  .adm-topbar-right { flex: 0 0 auto; }
-  .adm-topbar-center { order: 3; flex-basis: 100%; display: flex; justify-content: center; }
-  .adm-topbar-date  { display: none; }
+/* ─── Touch screens (phones, iPads): bigger tap targets, no zoom on focus ─── */
+.adm-dock { display: none; }
 
+@media (hover: none) and (pointer: coarse) {
+  .adm-act-btn { height: 36px; padding: 0 12px; }
+  .adm-act-btn--add { width: 36px; padding: 0; }
+  .adm-card-edit-btn { width: 36px; height: 36px; }
+  .adm-card-grip { width: 32px; height: 36px; margin-right: -4px; }
+  .adm-undo-btn { padding: 8px 14px; }
+  .adm-print-btn { width: 40px; height: 40px; }
+  .adm-cue-nav-btn { padding: 13px 0; font-size: 13px; }
+  .adm-broadcast-send, .adm-broadcast-clear, .adm-copy-btn { padding-top: 12px; padding-bottom: 12px; }
+  .adm-toast-close { width: 32px; height: 32px; }
+  /* iOS zooms into any text box under 16px when it's focused */
+  .adm-broadcast-input,
+  .adm-editor-input,
+  .adm-inline-input,
+  .adm-inline-input--title,
+  .adm-inline-input--dur { font-size: 16px; }
+}
+
+/* ─── Stacked layout: iPad portrait & phones ───
+   One scrolling column: timer + cue control up top, the runway as a vertical
+   list, broadcast + share below it, and Go Live / Prev / Next pinned to a
+   dock at the bottom within thumb reach. */
+@media (max-width: 900px) {
+  /* Top bar: one compact row */
+  .adm-topbar {
+    height: 52px;
+    margin: 8px 8px 0;
+    padding: 0 6px 0 14px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .adm-topbar-left { gap: 8px; }
+  .adm-topbar-date { display: none; }
+  .adm-topbar-right { flex: 0 0 auto; gap: 6px; }
+  .adm-topbar-clock { font-size: 13px; padding: 6px 10px; }
+  .adm-on-air, .adm-standby { padding: 5px 10px; font-size: 10px; letter-spacing: 0.1em; }
+
+  /* Body: a single scrolling grid; the console's modules join it directly */
   .adm-body {
-    flex-direction: column;
-    padding: 10px;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 10px;
+    padding: 10px 10px calc(88px + env(safe-area-inset-bottom, 0px));
     overflow-x: hidden;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
-  .adm-console {
-    width: 100%;
-    box-sizing: border-box;
-    overflow: visible;
+  .adm-console { display: contents; }
+
+  .adm-module {
+    margin: 0;
+    padding: 0 16px;
+    min-width: 0;
+    border: 1px solid var(--g-border);
+    border-radius: 20px;
+    background: var(--g-fill);
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    box-shadow: inset 0 1px 0 var(--g-hi), var(--g-shadow);
   }
-  .adm-runway-wrap { overflow: visible; }
-  .adm-runway { padding-bottom: 20px; overflow-y: visible; }
-  .adm-card { width: 84vw; max-width: 340px; }
+  .adm-module:last-child { border-bottom: 1px solid var(--g-border); }
+  .adm-module-body { padding: 8px 0 14px; }
+
+  .adm-module--timer     { order: 1; }
+  .adm-module--control   { order: 2; }
+  .adm-runway-wrap       { order: 3; grid-column: 1 / -1; overflow: visible; }
+  .adm-module--broadcast { order: 4; }
+  .adm-module--share     { order: 5; }
+
+  .adm-big-timer { font-size: 30px; }
+  .adm-card-times { justify-content: flex-start; }
+  .adm-time-sep { flex: 0 0 auto; }
+  .adm-card-times > :last-child { margin-left: auto; }
+
+  /* Runway: vertical list of full-width cards */
+  .adm-runway-header { padding: 6px 4px 8px; }
   .adm-runway-hint { display: none; }
-  .adm-toast { position: fixed; bottom: 12px; }
-  .adm-drawer { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 88vh; }
+  .adm-runway {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    overflow: visible;
+    padding: 0;
+  }
+  .adm-card,
+  .adm-card--live { width: auto; border-radius: 20px; }
+  .adm-card--live { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 3px rgba(87, 132, 147, 0.14), var(--g-shadow); }
+
+  /* Bottom dock with the show controls */
+  .adm-dock {
+    display: block;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 30;
+    padding: 8px;
+    border-radius: 22px;
+    background: rgba(22, 28, 33, 0.72);
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    border: 1px solid var(--g-border);
+    box-shadow: inset 0 1px 0 var(--g-hi), var(--g-shadow-lg);
+  }
+  .adm-dock .adm-cue-nav-row,
+  .adm-dock .adm-go-live-btn--cue { margin: 0; }
+  .adm-dock .adm-cue-nav-btn { padding: 14px 0; font-size: 13px; }
+  .adm-dock .adm-go-live-btn { padding: 14px 0; }
+
+  .adm-toast { position: fixed; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Editor: bottom sheet */
+  .adm-drawer {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 88dvh;
+    border-radius: 24px;
+  }
+  .adm-drawer-footer { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+
+}
+@media (max-width: 900px) and (prefers-reduced-transparency: reduce) {
+  .adm-module, .adm-dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: #161b20; }
+}
+
+/* Phones: one column, a little tighter */
+@media (max-width: 600px) {
+  .adm-body { grid-template-columns: 1fr; padding-left: 8px; padding-right: 8px; }
+  .adm-topbar-sep, .adm-drift-badge, .adm-print-btn { display: none; }
+  .adm-brand { font-size: 14px; }
+  .adm-topbar-clock { padding: 6px 8px; }
+  .adm-live-readout { display: none; } /* the live card and timer already say this */
+  .adm-card-head { padding: 14px 12px 0 14px; }
+  .adm-card-fields { padding: 0 14px 10px; }
+  .adm-f-key { width: 78px; }
+  .adm-editor-row { flex-direction: column; gap: 14px; }
 }
