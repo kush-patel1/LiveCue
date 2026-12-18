@@ -76,11 +76,17 @@ function Login({ setUser }: LoginPageProps): React.JSX.Element {
     setLoading(true);
     try {
       const credential = await signInWithEmailAndPassword(auth, email, password);
-      const grantReason = await applyGrantIfExists(credential.user.uid, credential.user.email ?? email);
-      // Auto-join a team if this email was invited
-      const claim = await claimMyInvite();
-      // Grants and invites need a verified email; send the link if one is waiting.
-      await sendVerificationIfPending(credential.user, grantReason, claim.reason);
+      // Comp grants and team invites run in the background so they never hold
+      // up sign-in (each is a Cloud Function call, slow on a cold start or a
+      // phone connection). The plan and team listeners pick up the result.
+      const signedIn = credential.user;
+      void Promise.all([
+        applyGrantIfExists(signedIn.uid, signedIn.email ?? email),
+        claimMyInvite(), // auto-join a team if this email was invited
+      ]).then(([grantReason, claim]) =>
+        // Grants and invites need a verified email; send the link if one is waiting.
+        sendVerificationIfPending(signedIn, grantReason, claim.reason),
+      ).catch(() => {});
       const appUser = mapFirebaseUserToAppUser(credential.user);
       sessionStorage.setItem("CURRENT_USER", JSON.stringify(appUser));
       setUser(appUser);

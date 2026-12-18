@@ -292,10 +292,12 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       : query(collection(db, 'projects'), where('owner', '==', userId));
     const unsub = onSnapshot(q, async (snap) => {
       try {
+        // Fetch every project's cues at once rather than one after another.
+        const allCues = await Promise.all(snap.docs.map(d => fetchCues(d.id)));
         const list: Project[] = [];
-        for (const d of snap.docs) {
+        snap.docs.forEach((d, i) => {
           const data = d.data();
-          const cues = await fetchCues(d.id);
+          const cues = allCues[i];
           list.push({
             firebaseID: d.id,
             projectID: data.projectID,
@@ -311,7 +313,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
             autoTiming: data.autoTiming ?? false,
             folderId: data.folderId ?? null,
           });
-        }
+        });
         setProjects(list);
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
