@@ -323,21 +323,11 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
     const unsub = onSnapshot(q, async (snap) => {
       const run = ++latest;
       try {
-<<<<<<< HEAD
-        // Fetch every project's cues at once rather than one after another.
-        const allCues = await Promise.all(snap.docs.map(d => fetchCues(d.id)));
-        const list: Project[] = [];
-        snap.docs.forEach((d, i) => {
-          const data = d.data();
-          const cues = allCues[i];
-          list.push({
-=======
         // Every project's cues are read at the same time, not one by one.
         const list: Project[] = await Promise.all(snap.docs.map(async (d) => {
           const data = d.data();
           const cues = await fetchCues(d.id);
           return {
->>>>>>> origin/main
             firebaseID: d.id,
             projectID: data.projectID,
             title: data.title,
@@ -351,14 +341,9 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
             fields: data.fields || DEFAULT_FIELDS,
             autoTiming: data.autoTiming ?? false,
             folderId: data.folderId ?? null,
-<<<<<<< HEAD
-          });
-        });
-=======
           } as Project;
         }));
         if (closed || run !== latest) return;
->>>>>>> origin/main
         setProjects(list);
       } catch (err) { console.error(err); }
       finally { if (!closed && run === latest) setLoading(false); }
