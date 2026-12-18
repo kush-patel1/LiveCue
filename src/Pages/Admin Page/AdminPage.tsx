@@ -1,5 +1,5 @@
 import { MutableRefObject, ReactNode, useEffect, useRef, useState } from "react";
-import { IconPrinter, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX, IconPlus, IconUndo, IconSkip, IconGrip } from "../../Components/Icons/Icons";
+import { IconPrinter, IconBroadcast, IconChevronLeft, IconChevronRight, IconMegaphone, IconTimer, IconEdit, IconX, IconPlus, IconUndo, IconSkip, IconGrip } from "../../Components/Icons/Icons";
 import { usePageTitle } from "../../Hooks/usePageTitle";
 import { useMediaQuery } from "../../Hooks/useMediaQuery";
 import { useNavigate, useParams } from "react-router-dom";
@@ -209,6 +209,7 @@ function AdminPage({ projects }: AdminPageProps) {
   const [broadcastInput, setBroadcastInput] = useState('');
   const [broadcastSent, setBroadcastSent] = useState(false);
   const [editingCue, setEditingCue] = useState<Cue | null>(null);
+  const [sheet, setSheet] = useState<'broadcast' | 'share' | null>(null);
   const [editForm, setEditForm] = useState<{ title: string; startTime: string; endTime: string; fieldValues: Record<string,string> }>({
     title: '', startTime: '', endTime: '', fieldValues: {},
   });
@@ -613,6 +614,75 @@ function AdminPage({ projects }: AdminPageProps) {
     </div>
   );
 
+
+  // Broadcast and Share live in the console on wide screens. On phones and
+  // iPad portrait they open as bottom sheets from buttons in the dock, so
+  // they're one tap away instead of at the bottom of the page.
+  const broadcastModule = (
+    <div className="adm-module adm-module--broadcast">
+      <div className="adm-module-label">BROADCAST</div>
+      <div className="adm-module-body">
+        <textarea
+          className="adm-broadcast-input"
+          placeholder="Type a message to send to all viewers…"
+          value={broadcastInput}
+          onChange={e => setBroadcastInput(e.target.value)}
+          rows={3}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBroadcast(); } }}
+        />
+        <div className="adm-broadcast-actions">
+          <button className="adm-broadcast-send" onClick={sendBroadcast} disabled={!broadcastInput.trim()}>
+            {broadcastSent ? '✓ Sent' : <><IconMegaphone size={15} /> Send</>}
+          </button>
+          <button className="adm-broadcast-clear" onClick={clearBroadcast}>
+            Clear
+          </button>
+        </div>
+        <p className="adm-broadcast-hint">Expires 2 min after sending</p>
+      </div>
+    </div>
+  );
+  const shareModule = (
+    <div className="adm-module adm-module--share">
+      <div className="adm-module-label">SHARE</div>
+      <div className="adm-module-body">
+        <label className="adm-share-toggle-row">
+          <span className="adm-share-toggle-label">
+            {shareEnabled ? 'Live link is public' : 'Live link is off'}
+          </span>
+          <span
+            className={`adm-share-toggle${shareEnabled ? ' adm-share-toggle--on' : ''}`}
+            onClick={toggleShare}
+            role="switch"
+            aria-checked={shareEnabled}
+            aria-label="Public live link"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleShare(); } }}
+          >
+            <span className="adm-share-toggle-knob" />
+          </span>
+        </label>
+        {shareEnabled ? (
+          <>
+            <div className="adm-url-display">{shareUrl}</div>
+            <button className="adm-copy-btn" onClick={copyUrl}>
+              {urlCopied ? '✓ COPIED' : 'COPY LINK'}
+            </button>
+            <button
+              className="adm-copy-btn adm-timer-btn"
+              onClick={() => window.open(`#/timer/${projectId}`, '_blank')}
+            >
+              <IconTimer size={15} /> OPEN SPEAKER TIMER
+            </button>
+            <p className="adm-share-hint">Anyone with these links can view the live cue sheet or speaker timer.</p>
+          </>
+        ) : (
+          <p className="adm-share-hint">Sharing is off. Anyone else who opens the live link or speaker timer sees a "this sheet is private" notice. You and your team can still open it while signed in.</p>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="adm-shell">
 
@@ -717,69 +787,8 @@ function AdminPage({ projects }: AdminPageProps) {
             </div>
           </div>
 
-          {/* BROADCAST */}
-          <div className="adm-module adm-module--broadcast">
-            <div className="adm-module-label">BROADCAST</div>
-            <div className="adm-module-body">
-              <textarea
-                className="adm-broadcast-input"
-                placeholder="Type a message to send to all viewers…"
-                value={broadcastInput}
-                onChange={e => setBroadcastInput(e.target.value)}
-                rows={3}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBroadcast(); } }}
-              />
-              <div className="adm-broadcast-actions">
-                <button className="adm-broadcast-send" onClick={sendBroadcast} disabled={!broadcastInput.trim()}>
-                  {broadcastSent ? '✓ Sent' : <><IconMegaphone size={15} /> Send</>}
-                </button>
-                <button className="adm-broadcast-clear" onClick={clearBroadcast}>
-                  Clear
-                </button>
-              </div>
-              <p className="adm-broadcast-hint">Expires 2 min after sending</p>
-            </div>
-          </div>
-
-          {/* SHARE */}
-          <div className="adm-module adm-module--share">
-            <div className="adm-module-label">SHARE</div>
-            <div className="adm-module-body">
-              <label className="adm-share-toggle-row">
-                <span className="adm-share-toggle-label">
-                  {shareEnabled ? 'Live link is public' : 'Live link is off'}
-                </span>
-                <span
-                  className={`adm-share-toggle${shareEnabled ? ' adm-share-toggle--on' : ''}`}
-                  onClick={toggleShare}
-                  role="switch"
-                  aria-checked={shareEnabled}
-                  aria-label="Public live link"
-                  tabIndex={0}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleShare(); } }}
-                >
-                  <span className="adm-share-toggle-knob" />
-                </span>
-              </label>
-              {shareEnabled ? (
-                <>
-                  <div className="adm-url-display">{shareUrl}</div>
-                  <button className="adm-copy-btn" onClick={copyUrl}>
-                    {urlCopied ? '✓ COPIED' : 'COPY LINK'}
-                  </button>
-                  <button
-                    className="adm-copy-btn adm-timer-btn"
-                    onClick={() => window.open(`#/timer/${projectId}`, '_blank')}
-                  >
-                    <IconTimer size={15} /> OPEN SPEAKER TIMER
-                  </button>
-                  <p className="adm-share-hint">Anyone with these links can view the live cue sheet or speaker timer.</p>
-                </>
-              ) : (
-                <p className="adm-share-hint">Sharing is off. Anyone else who opens the live link or speaker timer sees a "this sheet is private" notice. You and your team can still open it while signed in.</p>
-              )}
-            </div>
-          </div>
+          {!stacked && broadcastModule}
+          {!stacked && shareModule}
 
         </aside>
 
@@ -974,7 +983,26 @@ function AdminPage({ projects }: AdminPageProps) {
           )}
         </div>
       </div>
-      {stacked && <div className="adm-dock">{cueControls}</div>}
+      {stacked && (
+        <div className="adm-dock">
+          <button className="adm-dock-btn" onClick={() => setSheet('broadcast')} aria-label="Broadcast a message" title="Broadcast">
+            <IconMegaphone size={18} />
+          </button>
+          <div className="adm-dock-controls">{cueControls}</div>
+          <button className="adm-dock-btn" onClick={() => setSheet('share')} aria-label="Share link and speaker timer" title="Share">
+            <IconBroadcast size={18} />
+          </button>
+        </div>
+      )}
+      {stacked && sheet && (
+        <>
+          <div className="adm-drawer-overlay" onClick={() => setSheet(null)} />
+          <div className="adm-sheet" role="dialog" aria-label={sheet === 'broadcast' ? 'Broadcast' : 'Share'}>
+            <button className="adm-drawer-close adm-sheet-close" onClick={() => setSheet(null)} aria-label="Close"><IconX size={18} /></button>
+            {sheet === 'broadcast' ? broadcastModule : shareModule}
+          </div>
+        </>
+      )}
 
       {/* ── Cue editor drawer ── */}
       {editingCue && (
