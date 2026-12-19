@@ -20,7 +20,7 @@ function PrivacyPage() {
 
       <div className="legal-body">
         <h1 className="legal-title">Privacy Policy</h1>
-        <p className="legal-updated">Last updated: July 2, 2026</p>
+        <p className="legal-updated">Last updated: December 19, 2026</p>
 
         <p>
           This Privacy Policy explains how LiveCue ("LiveCue," "we," "us," or "our")
@@ -32,8 +32,10 @@ function PrivacyPage() {
 
         <h2>1. Who we are</h2>
         <p>
-          LiveCue is the controller responsible for the personal information described in
-          this Policy. For any privacy questions or requests, contact us via our{" "}
+          LiveCue is operated by Kush Patel, an individual based in Delaware, USA, doing
+          business as LiveCue, who is the controller responsible for the personal
+          information described in this Policy. For any privacy questions or requests,
+          email <a className="legal-inline-link" href="mailto:contact@live-cue.com">contact@live-cue.com</a> or use our{" "}
           <span className="legal-inline-link" {...clickable(() => navigate("/contact"))}>contact page</span>.
         </p>
 
@@ -187,17 +189,9 @@ function PrivacyPage() {
 
         <h2>16. Contact</h2>
         <p>
-          To ask a question or exercise a privacy right, reach us via our{" "}
+          To ask a question or exercise a privacy right, email <a className="legal-inline-link" href="mailto:contact@live-cue.com">contact@live-cue.com</a> or use our{" "}
           <span className="legal-inline-link" {...clickable(() => navigate("/contact"))}>contact page</span>.
         </p>
-
-        <div className="legal-note">
-          This document is a good-faith draft intended to be comprehensive, but it is not
-          legal advice. Privacy obligations vary by jurisdiction (for example, GDPR, UK GDPR,
-          and CCPA/CPRA) and by how you actually process data. Please have a qualified
-          attorney review and adapt it — and confirm your subprocessor list and retention
-          practices — before you rely on it.
-        </div>
       </div>
     </div>
   );

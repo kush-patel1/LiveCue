@@ -38,7 +38,7 @@ function ContactPage() {
       });
       setSubmitted(true);
     } catch {
-      setError("Something went wrong sending your message. Please email us directly at hello@live-cue.com.");
+      setError("Something went wrong sending your message. Please email us directly at contact@live-cue.com.");
     } finally {
       setLoading(false);
     }

@@ -20,11 +20,12 @@ function TermsPage() {
 
       <div className="legal-body">
         <h1 className="legal-title">Terms of Service</h1>
-        <p className="legal-updated">Last updated: July 2, 2026</p>
+        <p className="legal-updated">Last updated: December 19, 2026</p>
 
         <p>
           These Terms of Service ("Terms") are a binding legal agreement between you
-          ("you," "your," or "User") and LiveCue ("LiveCue," "we," "us," or "our")
+          ("you," "your," or "User") and Kush Patel, an individual doing business as LiveCue
+          ("LiveCue," "we," "us," or "our")
           governing your access to and use of the LiveCue website at live-cue.com, our
           applications, and all related products, features, and services (collectively,
           the "Service"). By accessing or using the Service, creating an account, or
@@ -205,8 +206,8 @@ function TermsPage() {
           the Service or these Terms will be resolved by binding, individual arbitration and
           not in a class, collective, or representative action. You and LiveCue waive any
           right to a jury trial and to participate in a class action. You may opt out of this
-          arbitration provision by notifying us in writing within 30 days of first accepting
-          these Terms.
+          arbitration provision by emailing us at <a className="legal-inline-link" href="mailto:contact@live-cue.com">contact@live-cue.com</a> within 30 days of first
+          accepting these Terms.
         </p>
 
         <h2>18. Changes to these Terms</h2>
@@ -228,16 +229,9 @@ function TermsPage() {
 
         <h2>20. Contact</h2>
         <p>
-          Questions about these Terms? Reach us via our{" "}
+          Questions about these Terms? Email us at <a className="legal-inline-link" href="mailto:contact@live-cue.com">contact@live-cue.com</a> or use our{" "}
           <span className="legal-inline-link" {...clickable(() => navigate("/contact"))}>contact page</span>.
         </p>
-
-        <div className="legal-note">
-          This document is a good-faith draft intended to be comprehensive, but it is not
-          legal advice and does not create an attorney–client relationship. Laws vary by
-          jurisdiction. Please have a qualified attorney review and adapt it — including the
-          governing-law, arbitration, and business-entity details — before you rely on it.
-        </div>
       </div>
     </div>
   );
