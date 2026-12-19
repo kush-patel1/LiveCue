@@ -1,5 +1,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, doc, setDoc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc } from "firebase/firestore";
 import { getAnalytics, isSupported as isAnalyticsSupported } from "firebase/analytics";
@@ -21,6 +22,18 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+// Firebase App Check: proves requests come from the real LiveCue site, so
+// scripts can't call Firestore and Cloud Functions with the public API key.
+// Off until REACT_APP_RECAPTCHA_SITE_KEY is set (reCAPTCHA v3 site key from
+// Firebase console -> App Check). Turn on enforcement in the console only
+// after the "verified requests" graph there shows the site is sending tokens.
+if (process.env.REACT_APP_RECAPTCHA_SITE_KEY && process.env.REACT_APP_USE_EMULATORS !== "true") {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(process.env.REACT_APP_RECAPTCHA_SITE_KEY),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
+
 // Keep a local copy of Firestore data (IndexedDB) so pages that were opened
 // before show it at once on the next visit while the server catches up.
 // Shared across tabs. Browsers without IndexedDB fall back to memory.

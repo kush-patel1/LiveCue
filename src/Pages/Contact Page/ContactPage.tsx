@@ -13,6 +13,9 @@ function ContactPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", eventType: "", subject: "", message: "" });
+  // Honeypot: hidden from people (and screen readers); simple bots fill every
+  // field. A filled honeypot "succeeds" without sending anything.
+  const [website, setWebsite] = useState("");
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -21,6 +24,7 @@ function ContactPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    if (website) { setSubmitted(true); return; }
     setLoading(true);
     try {
       // Persisted to Firestore so no message is lost. Read them in the
@@ -143,6 +147,10 @@ function ContactPage() {
             <>
               <h3 className="cp-form-heading">Send us a message</h3>
               <form onSubmit={handleSubmit} className="cp-form">
+                <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+                  <label htmlFor="cf-website">Website</label>
+                  <input id="cf-website" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                </div>
                 <div className="cp-form-row">
                   <div className="cp-field">
                     <label htmlFor="cf-firstName">First Name</label>
