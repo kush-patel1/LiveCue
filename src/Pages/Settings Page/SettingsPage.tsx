@@ -3,6 +3,10 @@ import { IconSettings, IconMoon, IconSun, IconTrash, IconGrid } from '../../Comp
 import { CustomField, DEFAULT_FIELDS, getUserDefaultFields, saveUserDefaultFields } from '../../Interfaces/CustomField/CustomField';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../../Hooks/usePageTitle';
+// Settings reuses the Home page's sidebar (hp-sb-*) and confirm dialog
+// (confirm-*) styles. Pages are lazy-loaded, so without this import those
+// styles only exist if Home was opened first: refreshing Settings broke it.
+import '../Home Page/HomePage.css';
 import './SettingsPage.css';
 import logo from '../../Assets/Logo/LIVECUE-Logo.png';
 import { Project } from '../../Interfaces/Project/Project';

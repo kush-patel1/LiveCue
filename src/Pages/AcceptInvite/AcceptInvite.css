@@ -97,3 +97,21 @@
   border: 1px solid rgba(255,255,255,0.12);
 }
 .ai-btn--secondary:hover { background: rgba(255,255,255,0.13); }
+
+/* Card surface. Defined here too because pages load their CSS lazily, so the
+   copies in the landing/pricing stylesheets aren't there on a direct visit. */
+.glass-card {
+  position: relative;
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 24px;
+  overflow: hidden;
+}
+.glass-card::before {
+  content: ""; position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+  pointer-events: none; z-index: 1;
+}
