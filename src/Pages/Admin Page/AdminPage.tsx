@@ -24,6 +24,7 @@ import {
   diffSheets, isEmptyChange, undoEntryFor, applyUndo, nextActiveIndex, prevActiveIndex,
   SheetChange, UndoEntry,
 } from "./liveEdits";
+import { clickable } from '../../utils/clickable';
 
 // Cards only slide along the runway while dragging: left/right on wide
 // screens, up/down when the runway is a stacked list (phones, iPad portrait).
@@ -689,7 +690,7 @@ function AdminPage({ projects }: AdminPageProps) {
       {/* ── Top bar ── */}
       <header className="adm-topbar">
         <div className="adm-topbar-left">
-          <span className="adm-brand" onClick={() => navigate('/HomePage')}>
+          <span className="adm-brand" {...clickable(() => navigate('/HomePage'), 'LiveCue home')}>
             <span className="adm-brand-live">LIVE</span><span className="adm-brand-cue">CUE</span>
           </span>
           <span className="adm-topbar-sep">|</span>
@@ -1021,8 +1022,9 @@ function AdminPage({ projects }: AdminPageProps) {
 
               {/* Title */}
               <div className="adm-editor-field">
-                <label className="adm-editor-label">Title</label>
+                <label className="adm-editor-label" htmlFor="adm-edit-title">Title</label>
                 <input
+                  id="adm-edit-title"
                   className="adm-editor-input"
                   value={editForm.title}
                   onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))}
@@ -1032,8 +1034,9 @@ function AdminPage({ projects }: AdminPageProps) {
               {/* Times */}
               <div className="adm-editor-row">
                 <div className="adm-editor-field">
-                  <label className="adm-editor-label">Start time</label>
+                  <label className="adm-editor-label" htmlFor="adm-edit-start">Start time</label>
                   <input
+                    id="adm-edit-start"
                     className="adm-editor-input"
                     type="time"
                     value={editForm.startTime}
@@ -1041,8 +1044,9 @@ function AdminPage({ projects }: AdminPageProps) {
                   />
                 </div>
                 <div className="adm-editor-field">
-                  <label className="adm-editor-label">End time</label>
+                  <label className="adm-editor-label" htmlFor="adm-edit-end">End time</label>
                   <input
+                    id="adm-edit-end"
                     className="adm-editor-input"
                     type="time"
                     value={editForm.endTime}

@@ -3,6 +3,7 @@ import { usePageTitle } from "../Hooks/usePageTitle";
 import logo from "../Assets/Logo/LIVECUE-Logo.png";
 import "../Pages/Pricing Page/PricingPage.css";
 import "./Demo.css";
+import { clickable } from "../utils/clickable";
 
 const SECTIONS = [
   {
@@ -68,7 +69,7 @@ function DemoHub() {
 
       {/* ── Nav ── */}
       <nav className="lp-nav">
-        <img className="lp-nav-logo" src={logo} alt="LiveCue" onClick={() => navigate("/")} />
+        <img className="lp-nav-logo" src={logo} alt="LiveCue home" {...clickable(() => navigate("/"))} />
         <ul className="lp-nav-links">
           <li><span onClick={() => navigate("/")}>Home</span></li>
           <li><span onClick={() => navigate("/pricing")}>Pricing</span></li>
@@ -99,7 +100,7 @@ function DemoHub() {
       <section className="pp-cards-section">
         <div className="demo-hub-cards">
           {SECTIONS.map((s) => (
-            <div key={s.to} className="pp-card glass-card demo-hub-card" onClick={() => navigate(s.to)}>
+            <div key={s.to} className="pp-card glass-card demo-hub-card" {...clickable(() => navigate(s.to))}>
               <div className="demo-hub-card-icon">{s.icon}</div>
               <div className="pp-card-plan">{s.title}</div>
               <p className="pp-card-desc">{s.desc}</p>

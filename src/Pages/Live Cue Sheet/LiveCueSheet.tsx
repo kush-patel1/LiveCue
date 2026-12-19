@@ -14,6 +14,7 @@ import { projectCalendarDate } from "../../utils/projectDate";
 import { LiveCueMini, useOutOfView } from "../../Components/LiveCueMini/LiveCueMini";
 import { useAuthReady, isPermissionDenied } from "../../Hooks/useAuthReady";
 import { PrivateSheet } from "../../Components/PrivateSheet/PrivateSheet";
+import { clickable } from '../../utils/clickable';
 
 interface LiveCueSheetProps {
   projects: Project[];
@@ -238,7 +239,7 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
           className="lcs-logo"
           src={logo}
           alt="LiveCue"
-          onClick={() => navigate(auth.currentUser ? '/HomePage' : '/login')}
+          {...clickable(() => navigate(auth.currentUser ? '/HomePage' : '/login'), 'LiveCue home')}
         />
         <div className="lcs-header-center">
           <h1 className="lcs-project-title">{project?.title || '—'}</h1>
@@ -381,7 +382,12 @@ function LiveCueSheet({ projects }: LiveCueSheetProps) {
               <span className="lcs-toggle-label">{f.label}</span>
               <div
                 className={`lcs-toggle${hiddenFields.has(f.id) ? '' : ' lcs-toggle--on'}`}
+                role="switch"
+                aria-checked={!hiddenFields.has(f.id)}
+                aria-label={`Show ${f.label}`}
+                tabIndex={0}
                 onClick={() => toggleField(f.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleField(f.id); } }}
               >
                 <div className="lcs-toggle-knob" />
               </div>

@@ -20,6 +20,8 @@ import { redirectToCustomerPortal, syncMyPlan } from '../../Services/StripeServi
 import { inviteTeamMember, removeTeamMember, leaveTeam, setMemberRole } from '../../Services/TeamService/teamService';
 import { PLAN_LIMITS } from '../../Config/planLimits';
 import { Team } from '../../Interfaces/Team/Team';
+import { clickable } from '../../utils/clickable';
+import { DialogBox } from '../../Components/DialogBox/DialogBox';
 
 interface SettingsPageProps {
   projects: Project[];
@@ -404,10 +406,10 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
       {/* ── Sidebar ── */}
       <aside className="hp-sidebar">
         <div className="hp-sb-logo">
-          <img src={logo} alt="LiveCue" className="hp-sb-logo-img" onClick={() => navigate('/HomePage')} />
+          <img src={logo} alt="LiveCue home" className="hp-sb-logo-img" {...clickable(() => navigate('/HomePage'))} />
         </div>
         <nav className="hp-sb-nav">
-          <div className="hp-sb-item" onClick={() => navigate('/HomePage')}>
+          <div className="hp-sb-item" {...clickable(() => navigate('/HomePage'))}>
             <span className="hp-sb-icon"><IconGrid size={17} /></span>Projects
           </div>
           <div className="hp-sb-item active">
@@ -828,13 +830,13 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
               <div className="sp-card-desc">Pre-filled start and end times when creating a new project.</div>
               <div className="sp-inline-fields">
                 <div className="sp-field-group">
-                  <label className="sp-field-label">Start Time</label>
-                  <input className="sp-input" type="time" value={defaultStart} disabled={!canEditDefaultTimes}
+                  <label className="sp-field-label" htmlFor="sp-default-start">Start Time</label>
+                  <input id="sp-default-start" className="sp-input" type="time" value={defaultStart} disabled={!canEditDefaultTimes}
                     onChange={e => setDefaultStart(e.target.value)} />
                 </div>
                 <div className="sp-field-group">
-                  <label className="sp-field-label">End Time</label>
-                  <input className="sp-input" type="time" value={defaultEnd} disabled={!canEditDefaultTimes}
+                  <label className="sp-field-label" htmlFor="sp-default-end">End Time</label>
+                  <input id="sp-default-end" className="sp-input" type="time" value={defaultEnd} disabled={!canEditDefaultTimes}
                     onChange={e => setDefaultEnd(e.target.value)} />
                 </div>
               </div>
@@ -947,7 +949,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
       {/* ── Reauthentication modal ── */}
       {reauthAction && (
         <div className="confirm-overlay" onClick={() => { setReauthAction(null); setReauthPassword(''); }}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal" onClose={() => { setReauthAction(null); setReauthPassword(''); }}>
             <h3 className="inter-bold" style={{ color: 'var(--text-primary)', marginBottom: 8 }}>
               Confirm your password
             </h3>
@@ -977,7 +979,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
                 {reauthAction === 'delete-account' ? 'Delete Account' : 'Confirm'}
               </button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 
@@ -988,7 +990,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
       {/* ── Delete all projects confirmation ── */}
       {confirmDeleteAll && (
         <div className="confirm-overlay" onClick={() => setConfirmDeleteAll(false)}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal" onClose={() => setConfirmDeleteAll(false)}>
             <h3 className="inter-bold" style={{ color: 'var(--text-primary)', marginBottom: 8 }}>
               Delete all projects?
             </h3>
@@ -999,7 +1001,7 @@ function SettingsPage({ projects, setProjects }: SettingsPageProps) {
               <button className="confirm-btn-cancel" onClick={() => setConfirmDeleteAll(false)}>Cancel</button>
               <button className="confirm-btn-delete" onClick={handleDeleteAllProjects}>Delete All</button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 

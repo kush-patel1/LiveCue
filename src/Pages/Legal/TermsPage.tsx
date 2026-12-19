@@ -10,7 +10,7 @@ function TermsPage() {
   return (
     <div className="legal-root">
       <nav className="legal-nav">
-        <img className="legal-nav-logo" src={logo} alt="LiveCue" onClick={() => navigate("/")} />
+        <img className="legal-nav-logo" src={logo} alt="LiveCue home" {...clickable(() => navigate("/"))} />
         <div className="legal-nav-links">
           <span {...clickable(() => navigate("/pricing"))}>Pricing</span>
           <span {...clickable(() => navigate("/privacy"))}>Privacy</span>

@@ -32,6 +32,8 @@ import {
   projectTimesPatch, projectRuntimeMinutes, formatDuration,
 } from './cueTiming';
 import { CSS } from '@dnd-kit/utilities';
+import { clickable } from '../../utils/clickable';
+import { DialogBox } from '../../Components/DialogBox/DialogBox';
 
 // Rows only move up and down while dragging.
 const lockToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -1057,7 +1059,7 @@ function CueInput({ projects }: CueInputProps) {
       {/* ── Topbar ── */}
       <header className="ci-topbar">
         <div className="ci-topbar-left">
-          <img src={logo} className="ci-logo" alt="LiveCue" onClick={() => navigate('/HomePage')} />
+          <img src={logo} className="ci-logo" alt="LiveCue home" {...clickable(() => navigate('/HomePage'))} />
           <div className="ci-topbar-divider" />
           <div>
             <div className="ci-proj-name">{project?.title}</div>
@@ -1232,7 +1234,7 @@ function CueInput({ projects }: CueInputProps) {
       {/* ── Delete confirmation ── */}
       {deleteCueId && (
         <div className="confirm-overlay" onClick={() => setDeleteCueId(null)}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal" onClose={() => setDeleteCueId(null)}>
             <h3 className="inter-bold" style={{ color: 'var(--text-primary)', marginBottom: 10 }}>Delete Cue?</h3>
             <p className="inter-regular" style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 24 }}>
               Are you sure you want to delete{cueToDelete?.title
@@ -1243,7 +1245,7 @@ function CueInput({ projects }: CueInputProps) {
               <button className="confirm-btn-cancel" onClick={() => setDeleteCueId(null)}>Cancel</button>
               <button className="confirm-btn-delete" onClick={handleDeleteCue}>Delete</button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 
@@ -1266,10 +1268,11 @@ function CueInput({ projects }: CueInputProps) {
         <div className="field-modal-overlay" onClick={() => setShowFieldModal(false)}>
           <div className="field-modal" onClick={(e) => e.stopPropagation()}>
             <h3 className="inter-bold" style={{ marginBottom: 16, color: 'var(--text-primary)' }}>Add Custom Field</h3>
-            <label className="inter-medium" style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
+            <label htmlFor="ci-new-field-label" className="inter-medium" style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
               Field Label
             </label>
             <input
+              id="ci-new-field-label"
               className="field-modal-input"
               placeholder="e.g. Microphone Type"
               value={newFieldLabel}
@@ -1277,10 +1280,10 @@ function CueInput({ projects }: CueInputProps) {
               onKeyDown={(e) => { if (e.key === 'Enter') addField(); }}
               autoFocus
             />
-            <label className="inter-medium" style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '12px 0 6px', display: 'block' }}>
+            <div id="ci-new-field-type" className="inter-medium" style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '12px 0 6px', display: 'block' }}>
               Field Type
-            </label>
-            <div style={{ display: 'flex', gap: 10 }}>
+            </div>
+            <div role="group" aria-labelledby="ci-new-field-type" style={{ display: 'flex', gap: 10 }}>
               <button className={`field-type-btn ${newFieldType === 'text' ? 'active' : ''}`} onClick={() => setNewFieldType('text')}>Text</button>
               <button className={`field-type-btn ${newFieldType === 'time' ? 'active' : ''}`} onClick={() => setNewFieldType('time')}>Time</button>
             </div>
