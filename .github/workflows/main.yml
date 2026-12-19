@@ -1,35 +1,66 @@
-# This workflow will do a clean install of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs-with-github-actions
+# Tests every pull request and every push to main. On main, once all tests
+# pass, deploys the site to GitHub Pages and (if a Firebase service account is
+# configured) the Cloud Functions and Firestore rules.
 
 name: Node.js CI
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+
+# One deploy at a time; a newer push to main waits for the current one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  functions:
+    name: Cloud Functions tests
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [24.x]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
-
+    defaults:
+      run:
+        working-directory: functions
     steps:
       - uses: actions/checkout@v4
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: "npm"
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      # The Firestore emulator needs Java. firebase-tools 14 runs on Java 21.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - run: npm ci
-      - run: npm run test -- --coverage |& tee ./public/test_report.txt
+      - run: npm install -g firebase-tools@14
+      - run: npm run test:billing
+
+  web:
+    name: Web app tests, build and deploy
+    needs: functions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - run: npm ci
+      # pipefail: without it the pipe into tee hides test failures and CI
+      # passes (and deploys) even when tests fail.
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          CI=true npm test -- --watchAll=false --coverage 2>&1 | tee ./public/test_report.txt
       - run: echo "<html><head><meta http-equiv='refresh' content='0; URL=${{github.server_url}}/${{github.repository}}' /></head><body>Redirecting to repository</body></html>" > ./public/github.html
       - run: npm run build --if-present
 
-      - name: Deploy
-        if: github.repository == 'kush-patel1/LiveCue'
+      - name: Deploy site to GitHub Pages
+        if: github.event_name == 'push' && github.repository == 'kush-patel1/LiveCue'
         run: |
           git config --global user.name "${user_name}"
           git config --global user.email "${user_email}"
@@ -50,3 +81,38 @@ jobs:
           REACT_APP_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
           REACT_APP_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+
+  backend:
+    name: Deploy Cloud Functions and Firestore rules
+    needs: [functions, web]
+    if: github.event_name == 'push' && github.repository == 'kush-patel1/LiveCue'
+    runs-on: ubuntu-latest
+    env:
+      SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: Check for deploy credentials
+        id: creds
+        run: |
+          if [ -z "$SA_JSON" ]; then
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT secret not set; skipping functions and rules deploy. Deploy by hand with: firebase deploy --only functions,firestore:rules"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.creds.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: google-github-actions/auth@v2
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy
+        if: steps.creds.outputs.ok == 'true'
+        run: |
+          (cd functions && npm ci)
+          npx --yes firebase-tools@14 deploy --only functions,firestore:rules --project livecue-93be0 --force --non-interactive
