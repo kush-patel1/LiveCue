@@ -105,7 +105,7 @@ All files                         |   21.46 |    22.98 |   14.01 |   20.37 |
  src/Pages/Home Page              |       0 |        0 |       0 |       0 |                       
   HomePage.tsx                    |       0 |        0 |       0 |       0 | 33-742                
  src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                       
-  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 14-477                
+  LandingPage.tsx                 |       0 |        0 |       0 |       0 | 14-469                
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                       
   PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                 
   TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                 
@@ -142,5 +142,5 @@ All files                         |   21.46 |    22.98 |   14.01 |   20.37 |
 Test Suites: 6 passed, 6 total
 Tests:       318 passed, 318 total
 Snapshots:   0 total
-Time:        7.051 s
+Time:        7.809 s
 Ran all test suites.
