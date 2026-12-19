@@ -14,7 +14,7 @@ import * as admin from "firebase-admin";
 // Both do nothing (and log why) if RESEND_API_KEY is not set.
 // ---------------------------------------------------------------------------
 
-const SUPPORT_INBOX = process.env.SUPPORT_INBOX || "hello@live-cue.com";
+const SUPPORT_INBOX = process.env.SUPPORT_INBOX || "contact@live-cue.com";
 const FROM_ADDRESS = "LiveCue <noreply@live-cue.com>";
 const ERROR_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
