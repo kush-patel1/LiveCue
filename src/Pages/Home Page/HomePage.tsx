@@ -21,6 +21,8 @@ import { UpgradeModal, UpgradeFeature } from '../../Components/UpgradeModal/Upgr
 import { WelcomeModal } from '../../Components/WelcomeModal/WelcomeModal';
 import { Folder } from '../../Interfaces/Folder/Folder';
 import { IconFolder, IconMove, IconClock, IconEdit, IconBroadcast, IconCopy, IconTrash, IconGrid, IconSettings, IconCheck, IconTimer, IconSliders } from '../../Components/Icons/Icons';
+import { clickable } from '../../utils/clickable';
+import { DialogBox } from '../../Components/DialogBox/DialogBox';
 
 interface HomePageProps {
   setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
@@ -389,13 +391,13 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       {/* ── Sidebar ── */}
       <aside className="hp-sidebar">
         <div className="hp-sb-logo">
-          <img src={logo} alt="LiveCue" className="hp-sb-logo-img" onClick={() => navigate('/HomePage')} />
+          <img src={logo} alt="LiveCue home" className="hp-sb-logo-img" {...clickable(() => navigate('/HomePage'))} />
         </div>
         <nav className="hp-sb-nav">
           <div className="hp-sb-item active">
             <span className="hp-sb-icon"><IconGrid size={17} /></span>Projects
           </div>
-          <div className="hp-sb-item" onClick={() => navigate('/settings')}>
+          <div className="hp-sb-item" {...clickable(() => navigate('/settings'))}>
             <span className="hp-sb-icon"><IconSettings size={17} /></span>Settings
           </div>
         </nav>
@@ -464,7 +466,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
             ) : (
               <div className="hp-folders">
                 {folders.map(f => (
-                  <div key={f.id} className="hp-folder" onClick={() => setCurrentFolderId(f.id)}>
+                  <div key={f.id} className="hp-folder" {...clickable(() => setCurrentFolderId(f.id))}>
                     <div className="hp-folder-icon"><IconFolder size={20} /></div>
                     <div className="hp-folder-info">
                       <div className="hp-folder-name">{f.name}</div>
@@ -609,7 +611,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       {/* ── Delete confirmation ── */}
       {deleteProjectId && (
         <div className="confirm-overlay" onClick={() => setDeleteProjectId(null)}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal" onClose={() => setDeleteProjectId(null)}>
             <h3 className="inter-bold" style={{ color: '#fff6ee', marginBottom: 10 }}>Delete Project?</h3>
             <p className="inter-regular" style={{ color: 'rgba(255,246,238,0.6)', fontSize: 14, marginBottom: 24 }}>
               Are you sure you want to delete <strong style={{ color: '#fff6ee' }}>"{projectToDelete?.title}"</strong>?
@@ -619,14 +621,14 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
               <button className="confirm-btn-cancel" onClick={() => setDeleteProjectId(null)}>Cancel</button>
               <button className="confirm-btn-delete" onClick={handleDeleteProject}>Delete</button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 
       {/* ── New folder modal ── */}
       {showFolderModal && (
         <div className="confirm-overlay" onClick={() => setShowFolderModal(false)}>
-          <div className="confirm-modal hp-form-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal hp-form-modal" onClose={() => setShowFolderModal(false)}>
             <h3 className="inter-bold" style={{ color: '#fff6ee', marginBottom: 16 }}>New Folder</h3>
             <input
               className="hp-form-input"
@@ -640,14 +642,14 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
               <button className="confirm-btn-cancel" onClick={() => setShowFolderModal(false)}>Cancel</button>
               <button className="hp-btn-create" onClick={createFolder} disabled={!newFolderName.trim()}>Create Folder</button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 
       {/* ── Move to folder modal ── */}
       {moveProjectId && (
         <div className="confirm-overlay" onClick={() => setMoveProjectId(null)}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal" onClose={() => setMoveProjectId(null)}>
             <h3 className="inter-bold" style={{ color: '#fff6ee', marginBottom: 6 }}>Move to folder</h3>
             <p className="inter-regular" style={{ color: 'rgba(255,246,238,0.6)', fontSize: 14, marginBottom: 16 }}>
               Choose where this event should live.
@@ -676,14 +678,14 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
               <button className="confirm-btn-cancel" onClick={() => setMoveProjectId(null)}>Done</button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 
       {/* ── Delete folder confirm ── */}
       {deleteFolderId && (
         <div className="confirm-overlay" onClick={() => setDeleteFolderId(null)}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal" onClose={() => setDeleteFolderId(null)}>
             <h3 className="inter-bold" style={{ color: '#fff6ee', marginBottom: 10 }}>Delete Folder?</h3>
             <p className="inter-regular" style={{ color: 'rgba(255,246,238,0.6)', fontSize: 14, marginBottom: 24 }}>
               Deleting <strong style={{ color: '#fff6ee' }}>"{folders.find(f => f.id === deleteFolderId)?.name}"</strong> keeps its events —
@@ -693,7 +695,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
               <button className="confirm-btn-cancel" onClick={() => setDeleteFolderId(null)}>Cancel</button>
               <button className="confirm-btn-delete" onClick={handleDeleteFolder}>Delete Folder</button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
 
@@ -714,26 +716,26 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
       {/* ── New project modal ── */}
       {showModal && (
         <div className="confirm-overlay" onClick={() => setShowModal(false)}>
-          <div className="confirm-modal hp-form-modal" onClick={e => e.stopPropagation()}>
+          <DialogBox className="confirm-modal hp-form-modal" onClose={() => setShowModal(false)}>
             <h3 className="inter-bold" style={{ color: '#fff6ee', marginBottom: 20 }}>New Project</h3>
 
-            <label className="hp-form-label">Project Title</label>
-            <input className="hp-form-input" placeholder="e.g. Sunday Service" value={newProjectTitle}
+            <label className="hp-form-label" htmlFor="np-title">Project Title</label>
+            <input id="np-title" className="hp-form-input" placeholder="e.g. Sunday Service" value={newProjectTitle}
               onChange={e => setNewProjectTitle(e.target.value)} autoFocus />
 
-            <label className="hp-form-label">Date</label>
-            <input className="hp-form-input" type="date" value={newProjectDate}
+            <label className="hp-form-label" htmlFor="np-date">Date</label>
+            <input id="np-date" className="hp-form-input" type="date" value={newProjectDate}
               onChange={e => setNewProjectDate(e.target.value)} />
 
             <div style={{ display: 'flex', gap: 12 }}>
               <div style={{ flex: 1 }}>
-                <label className="hp-form-label">Start Time</label>
-                <input className="hp-form-input" type="time" value={newProjectStartTime}
+                <label className="hp-form-label" htmlFor="np-start">Start Time</label>
+                <input id="np-start" className="hp-form-input" type="time" value={newProjectStartTime}
                   onChange={e => setNewProjectStartTime(e.target.value)} />
               </div>
               <div style={{ flex: 1 }}>
-                <label className="hp-form-label">End Time</label>
-                <input className="hp-form-input" type="time" value={newProjectEndTime}
+                <label className="hp-form-label" htmlFor="np-end">End Time</label>
+                <input id="np-end" className="hp-form-input" type="time" value={newProjectEndTime}
                   onChange={e => setNewProjectEndTime(e.target.value)} />
               </div>
             </div>
@@ -744,7 +746,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
                 {creatingProject ? 'Creating…' : 'Create Project'}
               </button>
             </div>
-          </div>
+          </DialogBox>
         </div>
       )}
     </div>

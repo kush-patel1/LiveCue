@@ -57,7 +57,7 @@ function ContactPage() {
 
       {/* ── Nav ── */}
       <nav className="lp-nav">
-        <img className="lp-nav-logo" src={logo} alt="LiveCue" onClick={() => navigate("/")} />
+        <img className="lp-nav-logo" src={logo} alt="LiveCue home" {...clickable(() => navigate("/"))} />
         <ul className="lp-nav-links">
           <li><span {...clickable(() => navigate("/"))}>Home</span></li>
           <li><span {...clickable(() => navigate("/pricing"))}>Pricing</span></li>

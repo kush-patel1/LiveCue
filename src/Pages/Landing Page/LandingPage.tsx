@@ -184,8 +184,8 @@ function LandingPage() {
         <img
           className="lp-nav-logo"
           src={logo}
-          alt="LiveCue"
-          onClick={() => navigate("/")}
+          alt="LiveCue home"
+          {...clickable(() => navigate("/"))}
         />
         <ul className="lp-nav-links">
           <li><span {...clickable(() => scrollTo("how-it-works"))}>How It Works</span></li>
