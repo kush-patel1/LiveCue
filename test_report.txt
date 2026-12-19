@@ -1,51 +1,18 @@
 
 > starter_helpi@0.1.0 test
-> react-scripts test --coverage
+> react-scripts test --watchAll=false --coverage
 
 PASS src/Pages/Cue Input/cueTiming.test.ts
 PASS src/Pages/Admin Page/liveEdits.test.ts
 PASS src/Pages/Cue Input/timeText.test.ts
-FAIL src/App.test.tsx
-  ● Test suite failed to run
-
-    Your test suite must contain at least one test.
-
-      at onResult (node_modules/@jest/core/build/TestScheduler.js:175:18)
-      at node_modules/@jest/core/build/TestScheduler.js:316:17
-      at node_modules/emittery/index.js:260:13
-          at Array.map (<anonymous>)
-      at Emittery.emit (node_modules/emittery/index.js:258:23)
-
+PASS src/Config/billingConfig.test.ts
+PASS src/utils/safeRedirect.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
-[0;33mOne of your dependencies, babel-preset-react-app, is importing the
-"@babel/plugin-proposal-private-property-in-object" package without
-declaring it in its dependencies. This is currently working because
-"@babel/plugin-proposal-private-property-in-object" is already in your
-node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
-
-babel-preset-react-app is part of the create-react-app project, [1mwhich
-is not maintianed anymore[0;33m. It is thus unlikely that this bug will
-ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
-your devDependencies to work around this error. This will make this message
-go away.[0m
-  
-[0;33mOne of your dependencies, babel-preset-react-app, is importing the
-"@babel/plugin-proposal-private-property-in-object" package without
-declaring it in its dependencies. This is currently working because
-"@babel/plugin-proposal-private-property-in-object" is already in your
-node_modules folder for unrelated reasons, but it [1mmay break at any time[0;33m.
-
-babel-preset-react-app is part of the create-react-app project, [1mwhich
-is not maintianed anymore[0;33m. It is thus unlikely that this bug will
-ever be fixed. Add "@babel/plugin-proposal-private-property-in-object" to
-your devDependencies to work around this error. This will make this message
-go away.[0m
-  
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|-----------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s     
 ----------------------------------|---------|----------|---------|---------|-----------------------
-All files                         |   21.13 |    22.58 |   13.86 |   20.04 |                       
+All files                         |   21.46 |    22.98 |   14.01 |   20.37 |                       
  src                              |       0 |        0 |       0 |       0 |                       
   App.tsx                         |       0 |        0 |       0 |       0 | 22-40                 
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                 
@@ -77,9 +44,9 @@ All files                         |   21.13 |    22.58 |   13.86 |   20.04 |
   UpgradeModal.tsx                |       0 |        0 |       0 |       0 | 24-106                
  src/Components/WelcomeModal      |       0 |        0 |       0 |       0 |                       
   WelcomeModal.tsx                |       0 |        0 |       0 |       0 | 13-52                 
- src/Config                       |       0 |        0 |       0 |       0 |                       
-  planLimits.ts                   |       0 |      100 |     100 |       0 | 11                    
-  stripeLinks.ts                  |       0 |        0 |       0 |       0 | 9-49                  
+ src/Config                       |   76.92 |    66.66 |      25 |      80 |                       
+  planLimits.ts                   |     100 |      100 |     100 |     100 |                       
+  stripeLinks.ts                  |      75 |    66.66 |      25 |   77.77 | 41,49                 
  src/Demo                         |       0 |        0 |       0 |       0 |                       
   DemoAdmin.tsx                   |       0 |        0 |       0 |       0 | 11-325                
   DemoBanner.tsx                  |       0 |        0 |       0 |       0 | 14-28                 
@@ -165,15 +132,15 @@ All files                         |   21.13 |    22.58 |   13.86 |   20.04 |
   stripeService.ts                |       0 |        0 |       0 |       0 | 9-32                  
  src/Services/TeamService         |       0 |      100 |       0 |       0 |                       
   teamService.ts                  |       0 |      100 |       0 |       0 | 3-44                  
- src/utils                        |   10.63 |    16.66 |    7.69 |   10.81 |                       
+ src/utils                        |    23.4 |    38.09 |   15.38 |   24.32 |                       
   clickable.ts                    |       0 |        0 |       0 |       0 | 10-18                 
   exportCsv.ts                    |       0 |        0 |       0 |       0 | 5-46                  
   projectDate.ts                  |   71.42 |    58.33 |     100 |      80 | 15                    
-  safeRedirect.ts                 |       0 |        0 |       0 |       0 | 10-17                 
+  safeRedirect.ts                 |   85.71 |       90 |     100 |     100 | 16                    
 ----------------------------------|---------|----------|---------|---------|-----------------------
 
-Test Suites: 1 failed, 4 passed, 5 total
-Tests:       304 passed, 304 total
+Test Suites: 6 passed, 6 total
+Tests:       318 passed, 318 total
 Snapshots:   0 total
-Time:        8.395 s
+Time:        7.051 s
 Ran all test suites.
