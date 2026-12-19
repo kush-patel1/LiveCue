@@ -4,15 +4,15 @@
 
 PASS src/Pages/Cue Input/cueTiming.test.ts
 PASS src/Pages/Admin Page/liveEdits.test.ts
-PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/Config/billingConfig.test.ts
+PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/utils/safeRedirect.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
 A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
 ----------------------------------|---------|----------|---------|---------|-----------------------
 File                              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s     
 ----------------------------------|---------|----------|---------|---------|-----------------------
-All files                         |   21.46 |    22.98 |   14.01 |   20.37 |                       
+All files                         |   21.45 |    22.97 |   14.01 |   20.37 |                       
  src                              |       0 |        0 |       0 |       0 |                       
   App.tsx                         |       0 |        0 |       0 |       0 | 22-40                 
   ThemeContext.tsx                |       0 |        0 |       0 |       0 | 10-35                 
@@ -107,8 +107,8 @@ All files                         |   21.46 |    22.98 |   14.01 |   20.37 |
  src/Pages/Landing Page           |       0 |        0 |       0 |       0 |                       
   LandingPage.tsx                 |       0 |        0 |       0 |       0 | 14-469                
  src/Pages/Legal                  |       0 |      100 |       0 |       0 |                       
-  PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-191                 
-  TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-232                 
+  PrivacyPage.tsx                 |       0 |      100 |       0 |       0 | 8-193                 
+  TermsPage.tsx                   |       0 |      100 |       0 |       0 | 8-233                 
  src/Pages/Live Cue Sheet         |       0 |        0 |       0 |       0 |                       
   LiveCueSheet.tsx                |       0 |        0 |       0 |       0 | 24-384                
  src/Pages/Login Page             |       0 |        0 |       0 |       0 |                       
@@ -119,7 +119,7 @@ All files                         |   21.46 |    22.98 |   14.01 |   20.37 |
  src/Pages/Pricing Page           |       0 |        0 |       0 |       0 |                       
   PricingPage.tsx                 |       0 |        0 |       0 |       0 | 12-276                
  src/Pages/Settings Page          |       0 |        0 |       0 |       0 |                       
-  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 34-995                
+  SettingsPage.tsx                |       0 |        0 |       0 |       0 | 34-999                
  src/Pages/SignUp                 |       0 |        0 |       0 |       0 |                       
   SignUp.tsx                      |       0 |        0 |       0 |       0 | 18-170                
   SignUpProps.ts                  |       0 |        0 |       0 |       0 |                       
@@ -142,5 +142,5 @@ All files                         |   21.46 |    22.98 |   14.01 |   20.37 |
 Test Suites: 6 passed, 6 total
 Tests:       318 passed, 318 total
 Snapshots:   0 total
-Time:        7.809 s
+Time:        6.645 s
 Ran all test suites.
