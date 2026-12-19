@@ -1,6 +1,7 @@
 # Tests every pull request and every push to main. On main, once all tests
-# pass, deploys the site to GitHub Pages and (if a Firebase service account is
-# configured) the Cloud Functions and Firestore rules.
+# pass, deploys the site to GitHub Pages (until SITE_HOST=firebase) and, if a
+# Firebase service account is configured, to Firebase Hosting along with the
+# Cloud Functions and Firestore rules.
 
 name: Node.js CI
 
@@ -59,8 +60,10 @@ jobs:
       - run: echo "<html><head><meta http-equiv='refresh' content='0; URL=${{github.server_url}}/${{github.repository}}' /></head><body>Redirecting to repository</body></html>" > ./public/github.html
       - run: npm run build --if-present
 
+      # Turned off once the repository variable SITE_HOST is set to "firebase"
+      # (after live-cue.com points at Firebase Hosting).
       - name: Deploy site to GitHub Pages
-        if: github.event_name == 'push' && github.repository == 'kush-patel1/LiveCue'
+        if: github.event_name == 'push' && github.repository == 'kush-patel1/LiveCue' && vars.SITE_HOST != 'firebase'
         run: |
           git config --global user.name "${user_name}"
           git config --global user.email "${user_email}"
@@ -81,6 +84,56 @@ jobs:
           REACT_APP_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
           REACT_APP_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+
+  # Publishes the site to Firebase Hosting (livecue-93be0.web.app, and
+  # live-cue.com once DNS points there). Skipped until the
+  # FIREBASE_SERVICE_ACCOUNT secret exists. The service account needs the
+  # "Firebase Hosting Admin" role.
+  hosting:
+    name: Deploy site to Firebase Hosting
+    needs: [functions, web]
+    if: github.event_name == 'push' && github.repository == 'kush-patel1/LiveCue'
+    runs-on: ubuntu-latest
+    env:
+      SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: Check for deploy credentials
+        id: creds
+        run: |
+          if [ -z "$SA_JSON" ]; then
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT secret not set; skipping Firebase Hosting deploy. Deploy by hand with: npm run build && firebase deploy --only hosting"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.creds.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          node-version: 24.x
+          cache: npm
+      - name: Build
+        if: steps.creds.outputs.ok == 'true'
+        run: |
+          npm ci
+          npm run build
+        env:
+          REACT_APP_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          REACT_APP_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          REACT_APP_FIREBASE_MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
+          REACT_APP_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          REACT_APP_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          REACT_APP_RECAPTCHA_SITE_KEY: ${{ secrets.RECAPTCHA_SITE_KEY }}
+      - uses: google-github-actions/auth@v2
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy
+        if: steps.creds.outputs.ok == 'true'
+        run: npx --yes firebase-tools@14 deploy --only hosting --project livecue-93be0 --non-interactive
 
   backend:
     name: Deploy Cloud Functions and Firestore rules
