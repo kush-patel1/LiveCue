@@ -18,6 +18,12 @@ const SUPPORT_INBOX = process.env.SUPPORT_INBOX || "contact@live-cue.com";
 const FROM_ADDRESS = "LiveCue <noreply@live-cue.com>";
 const ERROR_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+// Contact form flood limits. Past these, messages are still saved (read them
+// in the Firebase console) but no email is sent, so a bot can't fill the inbox
+// or burn through the Resend quota.
+const CONTACT_MAX_PER_SENDER_PER_HOUR = 3;
+const CONTACT_MAX_PER_HOUR = 30;
+
 export function escapeHtml(s: unknown): string {
   return String(s ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -57,11 +63,32 @@ export function contactEmail(m: admin.firestore.DocumentData): { subject: string
   return { subject, html, ...(EMAIL_RE.test(email) ? { replyTo: email } : {}) };
 }
 
+/** Why a contact message should not be emailed, or null if it should. */
+export async function contactThrottleReason(
+  db: admin.firestore.Firestore, email: string, selfId: string, now = Date.now(),
+): Promise<string | null> {
+  const since = new Date(now - 60 * 60 * 1000).toISOString();
+  const recent = await db.collection("contactMessages").where("createdAt", ">=", since).get();
+  const others = recent.docs.filter((d) => d.id !== selfId);
+  if (others.length >= CONTACT_MAX_PER_HOUR) return "hourly-limit";
+  const sender = email.trim().toLowerCase();
+  const fromSender = others.filter((d) => String(d.data().email ?? "").trim().toLowerCase() === sender);
+  if (sender && fromSender.length >= CONTACT_MAX_PER_SENDER_PER_HOUR) return "sender-limit";
+  return null;
+}
+
 export const notifyContactMessage = functions
   .runWith({ secrets: ["RESEND_API_KEY"] })
   .firestore.document("contactMessages/{id}")
   .onCreate(async (snap) => {
-    const sent = await send(contactEmail(snap.data()));
+    const m = snap.data();
+    const reason = await contactThrottleReason(admin.firestore(), String(m.email ?? ""), snap.id);
+    if (reason) {
+      functions.logger.warn("notifyContactMessage: not emailed", { id: snap.id, reason });
+      await snap.ref.update({ notifySkipped: reason });
+      return;
+    }
+    const sent = await send(contactEmail(m));
     if (sent) await snap.ref.update({ notifiedAt: new Date().toISOString() });
   });
 

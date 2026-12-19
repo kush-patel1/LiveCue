@@ -503,3 +503,15 @@ test("deleting a team owner removes the team's projects", async () => {
   assert.equal((await db.collection("projects").doc("p").get()).exists, false);
   assert.equal((await db.collection("cues").doc("c").get()).exists, false);
 });
+
+const N = require("../lib/notifications");
+test("contact form: emails are throttled per sender and per hour", async () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  const at = (minAgo) => new Date(now - minAgo * 60000).toISOString();
+  for (let i = 0; i < 3; i++) await db.collection("contactMessages").doc(`a${i}`).set({ email: "Spam@x.com", createdAt: at(10 + i) });
+  await db.collection("contactMessages").doc("old").set({ email: "spam@x.com", createdAt: at(120) });
+  assert.equal(await N.contactThrottleReason(db, "spam@x.com ", "new", now), "sender-limit");
+  assert.equal(await N.contactThrottleReason(db, "real@y.com", "new", now), null);
+  for (let i = 0; i < 27; i++) await db.collection("contactMessages").doc(`b${i}`).set({ email: `p${i}@z.com`, createdAt: at(5) });
+  assert.equal(await N.contactThrottleReason(db, "real@y.com", "new", now), "hourly-limit");
+});
