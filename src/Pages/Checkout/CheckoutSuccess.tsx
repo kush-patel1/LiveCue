@@ -7,6 +7,7 @@ import { auth, db, doc } from "../../Backend/firebase";
 import { onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { syncMyPlan } from "../../Services/StripeService/stripeService";
+import { track } from "../../utils/analytics";
 
 type Status = "activating" | "active" | "slow";
 
@@ -42,6 +43,7 @@ function CheckoutSuccess() {
         if (!cancelled && plan !== "free") {
           sessionStorage.setItem("LIVECUE_PLAN", plan);
           sessionStorage.setItem("LIVECUE_HAS_SUB", data.stripeSubscriptionId ? "1" : "0");
+          if (!activeRef.current) track("purchase", { plan });
           activeRef.current = true;
           setPlanName(plan);
           setStatus("active");

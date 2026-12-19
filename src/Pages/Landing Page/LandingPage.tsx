@@ -9,6 +9,7 @@ import { loadLogin, loadSignUp, prefetchPages } from "../../lazyPages";
 import { auth } from "../../Backend/firebase";
 import { PlanPriceKey } from "../../Config/stripeLinks";
 import { continueToCheckout } from "../../Services/StripeService/continueToCheckout";
+import { openCookiePreferences } from "../../Components/CookieBanner/CookieBanner";
 
 
 const scrollTo = (id: string) => {
@@ -466,6 +467,7 @@ function LandingPage() {
             <span className="lp-footer-legal">
               <span {...clickable(() => navigate("/terms"))}>Terms</span>
               <span {...clickable(() => navigate("/privacy"))}>Privacy</span>
+              <span {...clickable(openCookiePreferences)}>Cookie preferences</span>
               <span {...clickable(() => navigate("/contact"))}>Contact</span>
             </span>
           </div>

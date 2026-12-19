@@ -24,6 +24,7 @@ import {
   diffSheets, isEmptyChange, undoEntryFor, applyUndo, nextActiveIndex, prevActiveIndex,
   SheetChange, UndoEntry,
 } from "./liveEdits";
+import { track } from '../../utils/analytics';
 
 // Cards only slide along the runway while dragging: left/right on wide
 // screens, up/down when the runway is a stacked list (phones, iPad portrait).
@@ -361,6 +362,7 @@ function AdminPage({ projects }: AdminPageProps) {
       else if (c.isLive) batch.update(doc(db, 'cues', c.id), { isLive: false });
     });
     await batch.commit();
+    track('show_went_live', { cues: sorted.length });
   };
 
   // Flip both cues in a single atomic batch so the real-time listener never

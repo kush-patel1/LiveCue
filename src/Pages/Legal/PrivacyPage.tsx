@@ -84,8 +84,10 @@ function PrivacyPage() {
           you signed in, remember preferences, secure the Service, and understand usage. We
           use <strong>Google Analytics (via Firebase)</strong> to collect aggregated usage
           statistics that help us improve the Service. You can control cookies through your
-          browser settings; disabling some cookies may affect functionality. Where required,
-          we will seek consent for non-essential cookies.
+          browser settings; disabling some cookies may affect functionality. Google
+          Analytics runs only if you click "Accept" on our cookie banner; you can change
+          your choice at any time from the "Cookie preferences" link at the bottom of our home page or by clearing
+          this site's data in your browser.
         </p>
 
         <h2>5. Legal bases for processing (EEA/UK users)</h2>

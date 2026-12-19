@@ -8,6 +8,7 @@ import { clickable } from "../../utils/clickable";
 import { auth } from "../../Backend/firebase";
 import { usePlan } from "../../Hooks/usePlan";
 import { buildCheckoutUrl, paymentsEnabled, PlanPriceKey } from "../../Config/stripeLinks";
+import { track } from "../../utils/analytics";
 
 const PLANS = {
   monthly: {
@@ -50,7 +51,7 @@ function PricingPage() {
     // in Settings instead of creating a duplicate subscription.
     if (hasStripeSubscription) { navigate("/settings"); return; }
     const url = buildCheckoutUrl(key, user.uid, user.email);
-    if (url) window.location.href = url;
+    if (url) { track("begin_checkout", { plan: key }); window.location.href = url; }
   };
 
   const paidBtnLabel = (target: "pro" | "team") => {
