@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './styles/reboot.css';
 import './index.css';
 import App from './App';
 import { installGlobalErrorReporting } from './utils/errorReporting';
