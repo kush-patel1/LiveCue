@@ -3,8 +3,8 @@
 > react-scripts test --watchAll=false --coverage
 
 PASS src/Pages/Cue Input/cueTiming.test.ts
-PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/Pages/Admin Page/liveEdits.test.ts
+PASS src/Pages/Cue Input/timeText.test.ts
 PASS src/Config/billingConfig.test.ts
 PASS src/utils/safeRedirect.test.ts
 PASS src/Pages/Cue Input/importParsing.test.ts
@@ -178,5 +178,5 @@ All files                         |   21.32 |    22.82 |   13.95 |   20.25 |
 Test Suites: 6 passed, 6 total
 Tests:       318 passed, 318 total
 Snapshots:   0 total
-Time:        8.534 s
+Time:        8.498 s
 Ran all test suites.
