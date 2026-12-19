@@ -33,3 +33,7 @@ stripe-setup.sh
 functions/.secret.local
 functions/.env.local
 firestore-debug.log
+
+# Playwright
+/test-results/
+/playwright-report/
