@@ -38,9 +38,29 @@ jobs:
       - run: npm install -g firebase-tools@14
       - run: npm run test:billing
 
+  # Browser smoke tests: sign up, create a project, add a cue, go live and
+  # open the share link, against the Firebase emulators (never live data).
+  e2e:
+    name: Browser smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm install -g firebase-tools@14
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
   web:
     name: Web app tests, build and deploy
-    needs: functions
+    needs: [functions, e2e]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

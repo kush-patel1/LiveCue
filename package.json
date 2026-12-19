@@ -34,7 +34,9 @@
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "predeploy": "npm run build",
-    "deploy": "gh-pages -d build -r https://github.com/kush-patel1/LiveCue.git"
+    "deploy": "gh-pages -d build -r https://github.com/kush-patel1/LiveCue.git",
+    "e2e:build": "REACT_APP_USE_EMULATORS=true REACT_APP_FIREBASE_API_KEY=demo-key REACT_APP_FIREBASE_AUTH_DOMAIN=livecue-93be0.firebaseapp.com REACT_APP_FIREBASE_PROJECT_ID=livecue-93be0 REACT_APP_FIREBASE_APP_ID=1:1:web:1 react-scripts build",
+    "e2e": "npm run e2e:build && firebase emulators:exec --only auth,firestore --project livecue-93be0 \"playwright test\""
   },
   "eslintConfig": {
     "extends": [
@@ -55,6 +57,7 @@
     ]
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "eslint-config-prettier": "^10.0.2",
     "prettier": "3.5.2"
   },
