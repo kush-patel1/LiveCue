@@ -1,4 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from "react";
+import { reportError } from "../../utils/errorReporting";
 
 interface Props { children: ReactNode; }
 interface State { hasError: boolean; }
@@ -16,9 +17,10 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Surfaced in the console + any wired analytics; keeps the app recoverable.
+    // Logged to the console and reported to clientErrors (daily email digest).
     // eslint-disable-next-line no-console
     console.error("Unhandled UI error:", error, info);
+    reportError(error, "render");
   }
 
   render() {

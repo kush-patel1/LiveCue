@@ -117,6 +117,28 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // clientErrors: the app reports uncaught errors here (errorReporting.ts) so
+    // they are not lost in people's browser consoles. Create-only with tight
+    // shape and size limits; read and cleaned up by Cloud Functions only.
+    match /clientErrors/{id} {
+      allow create: if request.resource.data.keys().hasOnly([
+            'message', 'stack', 'url', 'userAgent', 'uid', 'at', 'kind'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.get('stack', '') is string
+        && request.resource.data.get('stack', '').size() <= 4000
+        && request.resource.data.get('url', '') is string
+        && request.resource.data.get('url', '').size() <= 500
+        && request.resource.data.get('userAgent', '') is string
+        && request.resource.data.get('userAgent', '').size() <= 300
+        && request.resource.data.get('kind', '') in ['', 'render', 'error', 'unhandledrejection']
+        && request.resource.data.at is string
+        && request.resource.data.at.size() <= 40
+        && (request.resource.data.get('uid', null) == null
+            || (request.auth != null && request.resource.data.uid == request.auth.uid));
+      allow read, update, delete: if false;
+    }
+
     // _grants: authenticated users may read their own grant (matched by email).
     // Write is blocked entirely from client code — use Firebase Console only.
     match /_grants/{email} {
