@@ -13,6 +13,7 @@ import { safeRedirect } from "../../utils/safeRedirect";
 import { CredentialLoadingScreen } from "../../Components/LoadingScreen/CredentialLoadingScreen";
 import "../Login Page/Login.css";
 import "./SignUp.css";
+import { track } from "../../utils/analytics";
 
 export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
   usePageTitle("Sign Up");
@@ -46,6 +47,7 @@ export function SignUp({ setUser }: SignUpPageProps): React.JSX.Element {
     setLoading(true);
     try {
       const credential = await createUserWithEmailAndPassword(auth, email, password);
+      track("sign_up", { method: "password" });
       const userRef = doc(db, "users", credential.user.uid);
       // Never store the password — Firebase Auth owns it. Plan fields are
       // written server-side only (webhook / applyGrant); new users are free

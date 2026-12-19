@@ -12,6 +12,7 @@ import {
   DemoHub, DemoEditor, DemoAdmin, DemoLive, DemoTimer, TimerView, SettingsPage,
   CheckoutSuccess, AcceptInvite, TermsPage, PrivacyPage, NotFound, AdminReset,
 } from "./lazyPages";
+import { CookieBanner } from "./Components/CookieBanner/CookieBanner";
 import { ErrorBoundary } from "./Components/ErrorBoundary/ErrorBoundary";
 import { ThemeProvider } from "./ThemeContext";
 import './App.css';
@@ -71,6 +72,7 @@ function App() {
         </Routes>
         </Suspense>
         </main>
+        <CookieBanner />
       </HashRouter>
       </ErrorBoundary>
     </ThemeProvider>

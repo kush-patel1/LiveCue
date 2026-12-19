@@ -13,6 +13,7 @@ import { User as FirebaseUser } from "firebase/auth";
 import { User } from "../../Interfaces/User/User";
 import { safeRedirect } from "../../utils/safeRedirect";
 import { loadHomePage, prefetchPages } from "../../lazyPages";
+import { track } from "../../utils/analytics";
 
 function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
   return {
@@ -78,6 +79,7 @@ function Login({ setUser }: LoginPageProps): React.JSX.Element {
     setLoading(true);
     try {
       const credential = await signInWithEmailAndPassword(auth, email, password);
+      track("login", { method: "password" });
       // Grant claim, team-invite claim and verification email. These call
       // Cloud Functions (slow on a cold start), so they run in the background:
       // usePlan picks up any plan or team change live. Only the "Buy" flow

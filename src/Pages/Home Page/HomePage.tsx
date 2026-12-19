@@ -21,6 +21,7 @@ import { UpgradeModal, UpgradeFeature } from '../../Components/UpgradeModal/Upgr
 import { WelcomeModal } from '../../Components/WelcomeModal/WelcomeModal';
 import { Folder } from '../../Interfaces/Folder/Folder';
 import { IconFolder, IconMove, IconClock, IconEdit, IconBroadcast, IconCopy, IconTrash, IconGrid, IconSettings, IconCheck, IconTimer, IconSliders } from '../../Components/Icons/Icons';
+import { track } from '../../utils/analytics';
 
 interface HomePageProps {
   setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
@@ -170,6 +171,7 @@ const HomePage: React.FC<HomePageProps> = ({ user, projects, setProjects, setUse
     setCreatingProject(true);
     try {
       const docRef = await addDoc(collection(db, 'projects'), newProject);
+      track('project_created');
       newProject.firebaseID = docRef.id;
       // The projects listener usually delivers the new project before addDoc
       // resolves. Only add it here if it has not, or it shows up twice.

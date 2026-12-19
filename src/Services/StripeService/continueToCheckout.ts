@@ -1,6 +1,7 @@
 import { getDoc } from "firebase/firestore";
 import { db, doc } from "../../Backend/firebase";
 import { buildCheckoutUrl, isPlanPriceKey, paymentsEnabled } from "../../Config/stripeLinks";
+import { track } from "../../utils/analytics";
 
 /**
  * After sign-up or log-in that started from a "Buy" button (?plan=pro_monthly
@@ -24,6 +25,7 @@ export async function continueToCheckout(
   } catch { /* new account or transient read error: carry on to checkout */ }
   const url = buildCheckoutUrl(plan, uid, email);
   if (!url) return fallbackPath;
+  track("begin_checkout", { plan });
   window.location.href = url;
   return null;
 }

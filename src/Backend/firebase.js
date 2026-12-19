@@ -2,7 +2,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, doc, setDoc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc } from "firebase/firestore";
-import { getAnalytics, isSupported as isAnalyticsSupported } from "firebase/analytics";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -36,11 +35,7 @@ if (process.env.REACT_APP_USE_EMULATORS === "true") {
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
 }
 
-// Google Analytics via Firebase — no extra account needed. Guarded by
-// isSupported() so it no-ops in unsupported environments (e.g. some in-app
-// browsers) instead of throwing. Data appears in Firebase console → Analytics.
-isAnalyticsSupported()
-  .then((ok) => { if (ok) getAnalytics(app); })
-  .catch(() => {});
+// Google Analytics (via Firebase) starts only after the visitor accepts
+// cookies: see src/utils/analytics.ts and the CookieBanner component.
 
-export { auth, db, createUserWithEmailAndPassword, setDoc, doc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile };
+export { app, auth, db, createUserWithEmailAndPassword, setDoc, doc, collection, addDoc, getDocs, query, where, writeBatch, updateDoc, arrayUnion, onSnapshot, deleteDoc, updateEmail, updatePassword, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updateProfile };
