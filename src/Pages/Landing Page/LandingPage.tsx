@@ -108,42 +108,38 @@ const USE_CASES = [
   },
 ];
 
-const REVIEWS = [
+// How different teams use LiveCue. These are example workflows, not customer
+// quotes: add real testimonials here only with the customer's permission.
+const USE_STORIES = [
   {
-    quote: "We run three services every Sunday with an all-volunteer crew. LiveCue replaced a mess of spreadsheets and group texts — everyone finally sees the same run of show in real time.",
-    name: "Marcus Bell",
-    role: "Production Lead, Grace Community Church",
-    initials: "MB",
+    who: "Church production teams",
+    setting: "Weekly services, volunteer crews",
+    story: "Build the service order once, share one link, and every volunteer sees the same run of show in real time instead of chasing group texts.",
   },
   {
-    quote: "The live share link is the whole thing for me. I send it to the DJ, the photographer, and the venue coordinator, and nobody asks me 'what's next?' all night.",
-    name: "Priya Anand",
-    role: "Wedding Planner, Anand Events",
-    initials: "PA",
+    who: "Wedding planners",
+    setting: "Ceremony and reception",
+    story: "Send the live link to the DJ, photographer and venue coordinator so nobody has to ask what's next.",
   },
   {
-    quote: "Schedule drift used to be invisible until we were 20 minutes behind. Now I can see it building in real time and pull the show back on track before anyone notices.",
-    name: "Devon Carter",
-    role: "Stage Manager, Corporate AV",
-    initials: "DC",
+    who: "Stage managers",
+    setting: "Corporate shows and conferences",
+    story: "Watch schedule drift build in real time and pull the show back on track before anyone notices.",
   },
   {
-    quote: "Our crew opens the live sheet on their phones backstage. Calling cues has never been this calm. It just works.",
-    name: "Sofia Reyes",
-    role: "Technical Director, Riverside Theater",
-    initials: "SR",
+    who: "Technical directors",
+    setting: "Theater and live performance",
+    story: "Crew members follow the live sheet on their phones backstage, with only the fields that matter to their role.",
   },
   {
-    quote: "Setup took ten minutes. I imported our existing rundown and we were live for a 400-person gala that same evening.",
-    name: "James Whitfield",
-    role: "Events Manager, The Fairmont",
-    initials: "JW",
+    who: "Event managers",
+    setting: "Galas and award nights",
+    story: "Import an existing rundown spreadsheet and be ready to go live the same day.",
   },
   {
-    quote: "Cheaper than everything else we looked at and honestly easier to use. It does exactly what a small production team needs and nothing we don't.",
-    name: "Nina Kowalski",
-    role: "Founder, Bright Line Productions",
-    initials: "NK",
+    who: "Small production companies",
+    setting: "Any event, any size",
+    story: "Get the core of a show-calling tool without the price or the learning curve of enterprise software.",
   },
 ];
 
@@ -283,7 +279,7 @@ function LandingPage() {
           <p className="lp-eyebrow">Built for every stage</p>
           <h2 className="lp-heading">Whatever your event,<br />LiveCue fits.</h2>
           <p className="lp-body">
-            Teams across industries use LiveCue to coordinate complex programs with ease.
+            LiveCue is built to coordinate complex programs across every kind of live event.
           </p>
         </div>
         <div className="lp-usecases">
@@ -394,29 +390,25 @@ function LandingPage() {
         </p>
       </section>
 
-      {/* ── Reviews ── */}
+      {/* ── How teams use it ── */}
       <section className="lp-section lp-section--alt" id="reviews">
         <div className="lp-section-header">
-          <p className="lp-eyebrow">Loved by event teams</p>
-          <h2 className="lp-heading">Trusted to run<br />the moments that matter.</h2>
+          <p className="lp-eyebrow">How teams use LiveCue</p>
+          <h2 className="lp-heading">Built to run<br />the moments that matter.</h2>
           <p className="lp-body">
-            From weekly services to once-in-a-lifetime celebrations, teams rely on LiveCue to keep everyone in sync.
+            From weekly services to once-in-a-lifetime celebrations, here is how LiveCue keeps everyone in sync.
           </p>
         </div>
         <div className="lp-reviews">
-          {REVIEWS.map((r) => (
-            <figure className="lp-review glass-card" key={r.name}>
-              <div className="lp-review-stars" aria-label="5 out of 5 stars">
-                {"★★★★★"}
-              </div>
-              <blockquote className="lp-review-quote">{r.quote}</blockquote>
+          {USE_STORIES.map((u) => (
+            <figure className="lp-review glass-card" key={u.who}>
               <figcaption className="lp-review-author">
-                <span className="lp-review-avatar">{r.initials}</span>
                 <span>
-                  <span className="lp-review-name">{r.name}</span>
-                  <span className="lp-review-role">{r.role}</span>
+                  <span className="lp-review-name">{u.who}</span>
+                  <span className="lp-review-role">{u.setting}</span>
                 </span>
               </figcaption>
+              <p className="lp-review-quote">{u.story}</p>
             </figure>
           ))}
         </div>

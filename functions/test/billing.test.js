@@ -463,3 +463,43 @@ test("if Stripe cancel fails on deletion, it is recorded for follow-up", async (
   const issue = (await db.collection("_billingIssues").doc(uid).get()).data();
   assert.equal(issue.kind, "account-deleted-subscription-not-cancelled");
 });
+
+test("deleting an account removes its content but keeps team projects with the team", async () => {
+  await newUser("boss");
+  await db.collection("teams").doc("t").set({ ownerId: "boss", memberIds: ["m"], memberInfo: { m: { role: "editor" } } });
+  await newUser("m", { teamId: "t" });
+  await db.collection("projects").doc("solo").set({ owner: "m", name: "Solo" });
+  await db.collection("projects").doc("teamP").set({ owner: "m", teamId: "t", name: "Team" });
+  await db.collection("projects").doc("bossP").set({ owner: "boss", name: "Boss" });
+  for (const [id, ref] of [["c1", "solo"], ["c2", "teamP"]]) {
+    await db.collection("cues").doc(id).set({ projectRef: ref });
+  }
+  await db.collection("snapshots").doc("s1").set({ projectRef: "solo" });
+  await db.collection("comments").doc("k1").set({ projectRef: "solo", uid: "boss" });
+  await db.collection("comments").doc("k2").set({ projectRef: "bossP", uid: "m" });
+  await db.collection("comments").doc("k3").set({ projectRef: "bossP", uid: "boss" });
+  await db.collection("folders").doc("f1").set({ owner: "m" });
+
+  await B.cleanUpDeletedAccount(deps, "m");
+  const exists = async (c, id) => (await db.collection(c).doc(id).get()).exists;
+  assert.equal(await exists("projects", "solo"), false);
+  assert.equal(await exists("cues", "c1"), false);
+  assert.equal(await exists("snapshots", "s1"), false);
+  assert.equal(await exists("comments", "k1"), false);
+  assert.equal(await exists("comments", "k2"), false);
+  assert.equal(await exists("comments", "k3"), true);
+  assert.equal(await exists("folders", "f1"), false);
+  assert.equal((await db.collection("projects").doc("teamP").get()).data().owner, "boss");
+  assert.equal(await exists("cues", "c2"), true);
+  assert.equal(await exists("projects", "bossP"), true);
+});
+
+test("deleting a team owner removes the team's projects", async () => {
+  await newUser("boss");
+  await db.collection("teams").doc("t").set({ ownerId: "boss", memberIds: [], memberInfo: {} });
+  await db.collection("projects").doc("p").set({ owner: "boss", teamId: "t" });
+  await db.collection("cues").doc("c").set({ projectRef: "p" });
+  await B.cleanUpDeletedAccount(deps, "boss");
+  assert.equal((await db.collection("projects").doc("p").get()).exists, false);
+  assert.equal((await db.collection("cues").doc("c").get()).exists, false);
+});

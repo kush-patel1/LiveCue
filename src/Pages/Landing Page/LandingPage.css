@@ -892,11 +892,6 @@
   border-radius: 18px;
   text-align: left;
 }
-.lp-review-stars {
-  color: #f2b04a;
-  font-size: 15px;
-  letter-spacing: 2px;
-}
 .lp-review-quote {
   margin: 0;
   font-size: 15px;
@@ -909,19 +904,8 @@
   gap: 12px;
   margin-top: auto;
 }
-.lp-review-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 600;
-  color: #cfe6ec;
-  background: rgba(87, 132, 147, 0.28);
-  border: 1px solid rgba(127, 168, 181, 0.35);
+.lp-review > .lp-review-author:first-child {
+  margin-top: 0;
 }
 .lp-review-name {
   display: block;
